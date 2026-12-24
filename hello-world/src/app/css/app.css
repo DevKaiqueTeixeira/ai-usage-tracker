@@ -1,0 +1,433 @@
+/*
+ * Estilos da tela (html/app.html).
+ * Ordem: estrutura, topo, botões, gasto e fita, conversa, mensagens, caixa de prompt.
+ */
+
+/* ---------- Estrutura ---------- */
+
+app-root {
+  display: flex;
+  flex-direction: column;
+  height: 100dvh;
+}
+
+.pagina {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  background: var(--color-papel);
+}
+
+/* Coluna central: tudo alinhado à mesma margem esquerda */
+.coluna {
+  width: 100%;
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 0 1.25rem;
+}
+
+@media (min-width: 768px) {
+  .pagina {
+    margin: 0 0.5rem;
+    border-radius: 1rem 1rem 0 0;
+  }
+  .coluna {
+    padding: 0 2rem;
+  }
+}
+
+/* ---------- Topo ---------- */
+
+.topo {
+  display: flex;
+  align-items: center;
+  height: 3.5rem;
+  padding: 0 1.5rem;
+  color: var(--color-papel);
+}
+
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.marca-ponto {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 999px;
+  background: var(--color-violeta-vivo);
+}
+
+/* ---------- Botões ---------- */
+
+.botao {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 2.5rem;
+  padding: 0 1rem;
+  border-radius: 0.5rem;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.botao:focus-visible,
+.opcao:focus-visible,
+.sugestao:focus-visible {
+  outline: 2px solid var(--color-violeta);
+  outline-offset: 2px;
+}
+
+.botao:disabled {
+  opacity: 0.4;
+  pointer-events: none;
+}
+
+.botao-primario {
+  background: var(--color-violeta);
+  color: var(--color-papel);
+}
+.botao-primario:hover {
+  background: var(--color-violeta-escuro);
+}
+
+.botao-secundario {
+  height: 2rem;
+  margin-top: 0.75rem;
+  padding: 0 0.75rem;
+  font-size: 13px;
+  border: 1px solid var(--color-linha);
+  background: var(--color-papel);
+}
+.botao-secundario:hover {
+  border-color: var(--color-violeta);
+  color: var(--color-violeta);
+}
+
+.botao-fantasma {
+  height: 2rem;
+  padding: 0 0.75rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+.botao-fantasma:hover {
+  background: var(--color-lavanda);
+  color: var(--color-violeta);
+}
+
+/* ---------- Gasto e fita ---------- */
+
+.gasto {
+  padding: 1.5rem 0 1.25rem;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.gasto-linha {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.gasto-valor {
+  font-size: 40px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+}
+
+.gasto-legenda {
+  margin-top: 0.375rem;
+  font-size: 14px;
+  color: var(--color-grafite);
+}
+
+.fita {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  margin-top: 1rem;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--color-lavanda);
+}
+
+/* Cada trecho cresce até a sua parte do total (--peso, de 0 a 1, vem do ts/app.ts) */
+.fita-trecho {
+  flex-grow: var(--peso);
+  min-width: 4px;
+  transition: flex-grow 0.7s ease-out;
+}
+
+/* Trecho novo começa sem largura e "cresce" ao entrar */
+@starting-style {
+  .fita-trecho {
+    flex-grow: 0;
+  }
+}
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  margin-top: 0.5rem;
+  font-size: 12px;
+  color: var(--color-grafite);
+}
+
+.legenda li {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.legenda-cor {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.1);
+}
+
+/* Cor de cada IA, usada na fita e na legenda */
+[data-ia="gpt"] { background: var(--color-ia-gpt); }
+[data-ia="claude"] { background: var(--color-ia-claude); }
+[data-ia="gemini"] { background: var(--color-ia-gemini); }
+[data-ia="devin"] { background: var(--color-ia-devin); }
+
+/* ---------- Conversa ---------- */
+
+.conversa {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.conversa-lista {
+  display: flex;
+  flex-direction: column;
+  gap: 1.75rem;
+  min-height: 100%;
+  padding-top: 2rem;
+  padding-bottom: 2rem;
+}
+
+.vazio {
+  max-width: 32rem;
+  margin: auto 0;
+}
+
+.vazio-titulo {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.vazio-texto {
+  margin-top: 0.5rem;
+  font-size: 15px;
+  line-height: 1.6;
+  color: var(--color-grafite);
+}
+
+.sugestoes {
+  margin-top: 1.5rem;
+  border-top: 1px solid var(--color-linha);
+}
+
+.sugestoes li {
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.sugestao {
+  width: 100%;
+  padding: 0.75rem 0;
+  text-align: left;
+  font-size: 15px;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+.sugestao:hover {
+  color: var(--color-violeta);
+}
+
+/* ---------- Mensagens ---------- */
+
+/* Mensagem nova entra com um leve deslize */
+.msg {
+  transition: opacity 0.3s ease-out, translate 0.3s ease-out;
+}
+@starting-style {
+  .msg {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+}
+
+.msg-usuario {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 0.625rem 1rem;
+  border-radius: 1rem 1rem 0.25rem 1rem;
+  background: var(--color-violeta);
+  color: var(--color-papel);
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+}
+
+@media (min-width: 640px) {
+  .msg-usuario {
+    max-width: 70%;
+  }
+}
+
+.msg-autor {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.msg-meta {
+  margin-left: 0.25rem;
+  font-weight: 400;
+  color: var(--color-grafite);
+}
+
+.msg-texto {
+  max-width: 65ch;
+  margin-top: 0.25rem;
+  font-size: 15px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  color: rgb(0 0 0 / 0.85);
+}
+
+.msg-consumo {
+  margin-top: 0.5rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.msg-consumo strong {
+  color: var(--color-violeta);
+}
+
+.msg-erro {
+  padding-left: 1rem;
+  border-left: 2px solid #dc2626;
+}
+
+.msg-erro .msg-texto {
+  color: #991b1b;
+}
+
+/* Três pontinhos enquanto a IA responde */
+.digitando {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+}
+
+.digitando span {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--color-violeta);
+  animation: pular 1s infinite;
+}
+.digitando span:nth-child(2) { animation-delay: 150ms; }
+.digitando span:nth-child(3) { animation-delay: 300ms; }
+
+@keyframes pular {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+/* ---------- Caixa de prompt ---------- */
+
+.rodape {
+  padding-bottom: 1rem;
+}
+
+.caixa {
+  border: 1px solid var(--color-linha);
+  border-radius: 0.75rem;
+  background: var(--color-papel);
+  transition: border-color 0.15s;
+}
+.caixa:focus-within {
+  border-color: var(--color-violeta);
+}
+
+.caixa-texto {
+  display: block;
+  width: 100%;
+  min-height: 3.5rem;
+  max-height: 12rem;
+  padding: 0.75rem 1rem 0;
+  resize: none;
+  field-sizing: content; /* a caixa cresce conforme o texto */
+  font-size: 15px;
+  background: transparent;
+}
+.caixa-texto:focus {
+  outline: none;
+}
+.caixa-texto::placeholder {
+  color: rgb(91 89 102 / 0.7);
+}
+
+.caixa-barra {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+}
+
+.caixa-enviar {
+  margin-left: auto;
+}
+
+/* Faixa de opções: só uma selecionada (IA ou nível) */
+.opcoes {
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 0.5rem;
+  background: var(--color-lavanda);
+}
+
+.opcao {
+  padding: 0.25rem 0.625rem;
+  border-radius: 0.375rem;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-grafite);
+  cursor: pointer;
+  transition: color 0.15s, background-color 0.15s;
+}
+.opcao:hover {
+  color: var(--color-tinta);
+}
+.opcao[aria-checked="true"] {
+  background: var(--color-papel);
+  color: var(--color-violeta);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+.opcao:disabled {
+  cursor: not-allowed;
+}
+
+.dica {
+  margin-top: 0.5rem;
+  font-size: 12px;
+  color: var(--color-grafite);
+}

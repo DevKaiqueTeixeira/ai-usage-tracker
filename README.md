@@ -44,81 +44,69 @@ npm run build      # saída em hello-world/dist/
 - Respostas com erro mostram o motivo e um botão **Reenviar prompt**. Erros não entram no total.
 - Funciona no celular, tem foco visível no teclado e respeita quem pede menos movimento no sistema.
 
-Os preços são inventados e ficam em [`ai-providers.ts`](hello-world/src/app/core/data/ai-providers.ts).
+Os preços são inventados e ficam em [`dados.ts`](hello-world/src/app/ts/dados.ts).
 
 ---
 
 ## Estrutura do frontend
 
+Tudo fica em **3 pastas**, uma por tipo de arquivo:
+
 ```
 hello-world/src/app/
-├── core/                      # regras e dados, sem tela
-│   ├── data/ai-providers.ts   # as 4 IAs, os níveis e os preços simulados
-│   ├── models/                # tipos (AiProvider, ChatMessage, Usage…)
-│   └── services/chat.service.ts  # simula o envio do prompt
-├── shared/                    # peças reutilizáveis, sem regra de negócio
-│   ├── pipes/                 # formatação: dolar, quantidade
-│   └── ui/                    # componentes visuais genéricos
-├── features/chat/             # tudo da tela de chat
-│   ├── pagina-chat/           # a tela, que guarda o estado da conversa
-│   ├── componentes/           # partes da tela
-│   └── resumo-consumo.ts      # cálculo do total gasto (função pura, testada)
-└── layout/estrutura/          # barra preta do topo + área da rota
+├── html/
+│   └── app.html          # a tela inteira: topo, gasto, conversa e caixa de prompt
+├── css/
+│   ├── global.css        # fonte, Tailwind, cores do projeto e regras base
+│   └── app.css           # estilos da tela, em CSS puro e comentado
+└── ts/
+    ├── app.ts            # o componente da tela: estado e ações (enviar, reenviar, limpar)
+    ├── app.config.ts     # configuração do Angular
+    ├── chat.service.ts   # simula o envio do prompt (sucesso, erro, consumo)
+    ├── consumo.ts        # cálculo do gasto e formatação (US$, tokens)
+    ├── dados.ts          # as 4 IAs, os níveis e os preços
+    ├── tipos.ts          # tipos (ChatMessage, Usage, AiProvider…)
+    └── *.spec.ts         # testes, ao lado do código que testam
 ```
 
-### Componentes
+Onde mexer:
 
-O nome da pasta é o nome do componente.
-
-| Pasta | O que é |
+| Quero mudar… | Arquivo |
 |---|---|
-| `shared/ui/botao` | Botão com variantes primário, secundário, fantasma e escuro |
-| `shared/ui/grupo-opcoes` | Faixa de opções onde só uma fica selecionada (usada para IA e nível) |
-| `shared/ui/etiqueta` | Etiqueta de texto pequena |
-| `shared/ui/icone` | Ícones SVG |
-| `shared/ui/indicador-digitando` | Três pontinhos animados enquanto a IA responde |
-| `features/chat/pagina-chat` | A tela de chat |
-| `features/chat/componentes/seletor-ia` | Escolha da IA e do nível |
-| `features/chat/componentes/campo-prompt` | Caixa de texto com o botão Enviar |
-| `features/chat/componentes/lista-mensagens` | Lista de mensagens, estado vazio e "respondendo" |
-| `features/chat/componentes/balao-mensagem` | Uma mensagem (usuário, resposta ou erro) |
-| `features/chat/componentes/medidor-consumo` | Total gasto na conversa |
-| `features/chat/componentes/fita-gasto` | Fita com o gasto de cada resposta, por cor de IA |
-| `layout/estrutura` | Barra superior e área de conteúdo |
+| O que aparece na tela | `html/app.html` |
+| Cores, tamanhos, espaçamentos | `css/app.css` (cores em `css/global.css`) |
+| O que acontece ao clicar | `ts/app.ts` |
+| IAs, níveis e preços | `ts/dados.ts` |
+| A simulação do envio | `ts/chat.service.ts` |
 
 ---
-
 ## Decisões tomadas
 
 | Decisão | Por quê |
 |---|---|
 | **Angular 20** em vez do mais recente | O Angular CLI mais novo exige Node 24.15+, e a máquina tem Node 24.11. O Angular 20 roda nessa versão e atende o "Angular 17+" do case. |
-| **Tailwind CSS v4** | Estilo direto no template, sem arquivos CSS por componente. As cores e a fonte ficam como tokens em [`styles.css`](hello-world/src/styles.css). |
-| **Componentes em português, tipos do `core` em inglês** | Os componentes têm nome em português para ficar fácil saber qual é qual. Os tipos e o service seguem os nomes em inglês do JSON do case (`event_id`, `cost_usd`…), para combinar com a API quando ela existir. |
-| **Signals e componentes standalone** | É o jeito atual do Angular: estado simples, sem NgModules. O estado da conversa fica só na `pagina-chat`, e os componentes filhos recebem dados por `input` e avisam por `output`/`model`. |
+| **3 pastas: `html/`, `css/` e `ts/`** | A estrutura anterior tinha muitas pastas e componentes pequenos para um case de uma tela. Agora cada tipo de arquivo tem o seu lugar e fica fácil saber onde mexer. |
+| **CSS puro com classes nomeadas** | Os estilos ficam em `css/app.css` com nomes em português (`.fita`, `.msg-erro`, `.caixa`), em vez de classes Tailwind espalhadas no HTML. O Tailwind continua instalado para o reset e as cores (`@theme`). |
+| **Nomes em português, tipos em inglês** | Arquivos, classes CSS e funções da tela estão em português. Os tipos e o service seguem os nomes em inglês do JSON do case (`cost_usd`…), para combinar com a API quando ela existir. |
+| **Signals e componente standalone** | É o jeito atual do Angular: estado simples, sem NgModules. Todo o estado da conversa fica em `ts/app.ts`. |
 | **Chat simulado no frontend** | Permite montar e testar a tela antes de existir backend. Quando a API existir, só o `ChatService` muda. |
 | **Consumo com os campos do case** | Cada resposta gera `quantity`, `unit` e `costUsd`, os mesmos dados do evento de consumo do case. A ideia é que o chat sirva depois para gerar eventos de verdade. |
 | **Nível como multiplicador** | Baixo x0,5, Médio x1 e Alto x2. É simples de explicar e de testar. |
 | **Fita de gasto como destaque** | Seguindo a skill `frontend-design`, a tela tem um único elemento chamativo, e ele mostra um dado real (gasto por IA) em vez de enfeite. |
 | **Paleta preto, branco e violeta; fonte Schibsted Grotesk** | Pedido do projeto. A fonte é instalada pelo npm (`@fontsource-variable`), então funciona sem internet e dentro do Docker. |
-| **Valores em formato brasileiro** | Os pipes `dolar` e `quantidade` mostram `US$ 1.234,50` e `1.240 tokens`. Valores abaixo de 1 centavo ganham 4 casas para não virar `US$ 0,00`. |
+| **Valores em formato brasileiro** | As funções `formatarDolar` e `formatarQuantidade` mostram `US$ 1.234,50` e `1.240 tokens`. Valores abaixo de 1 centavo ganham 4 casas para não virar `US$ 0,00`. |
 
 ---
 
 ## Testes
 
-21 testes unitários, todos passando. Eles verificam comportamento, não só cobertura:
+20 testes unitários, todos passando. Eles verificam comportamento, não só cobertura:
 
-- **`chat.service`:** sucesso e erro conforme o sorteio, custo calculado, nível alto e baixo, Devin em ACUs, atraso simulado e IA inexistente.
-- **`resumo-consumo`:** soma do total, mensagens com erro e do usuário ignoradas, conversa vazia.
-- **`fita-gasto`:** os trechos somam 100% da barra. Isso cobre um bug real encontrado no navegador.
-- **`campo-prompt`:** envia texto sem espaços nas pontas, não envia vazio, não envia durante outro envio.
-- **`grupo-opcoes`:** marca a opção selecionada e avisa o pai ao clicar.
-- **Pipes:** formato do dólar e da quantidade, singular e plural.
-- **`app`:** a barra superior aparece.
+- **`chat.service.spec`:** sucesso e erro conforme o sorteio, custo calculado, nível alto e baixo, Devin em ACUs, atraso simulado e IA inexistente.
+- **`consumo.spec`:** soma do total, mensagens com erro e do usuário ignoradas, conversa vazia, formato do dólar e da quantidade.
+- **`app.spec`:** a tela de verdade: estado vazio, troca de IA e nível, não envia texto vazio, envio com sucesso, erro com "Reenviar prompt" e os trechos da fita somando 100% da barra (bug real encontrado no navegador).
 
 ---
-
 ## Histórico do processo
 
 1. **Projeto criado.** Angular 20 com Tailwind v4 e um "Hello World" para validar o setup.

@@ -1,7 +1,7 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 
-import { ChatReply, ChatRequest } from '../models/chat-message.model';
 import { ChatService } from './chat.service';
+import { ChatReply, ChatRequest } from './tipos';
 
 describe('ChatService', () => {
   const request: ChatRequest = { prompt: 'Olá', providerId: 'claude', level: 'medio' };
@@ -32,11 +32,8 @@ describe('ChatService', () => {
   it('o nível alto consome o dobro do médio e o baixo, a metade', fakeAsync(() => {
     spyOn(Math, 'random').and.returnValue(0.1);
 
-    const alto = enviar({ ...request, level: 'alto' });
-    const baixo = enviar({ ...request, level: 'baixo' });
-
-    expect(alto?.usage.quantity).toBe(664);
-    expect(baixo?.usage.quantity).toBe(166);
+    expect(enviar({ ...request, level: 'alto' })?.usage.quantity).toBe(664);
+    expect(enviar({ ...request, level: 'baixo' })?.usage.quantity).toBe(166);
   }));
 
   it('cobra o Devin em ACUs', fakeAsync(() => {

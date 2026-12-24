@@ -1,4 +1,4 @@
-import { AiProvider, EffortLevel, EffortLevelId } from '../models/ai-provider.model';
+import { AiProvider, EffortLevel, EffortLevelId } from './tipos';
 
 /** As IAs disponíveis no chat. Preços são inventados. */
 export const AI_PROVIDERS: AiProvider[] = [
