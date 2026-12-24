@@ -1,0 +1,17 @@
+<!-- Cards de resumo do mês. Lógica: ts/cards-resumo.ts | Estilos: css/consumo.css -->
+<dl class="resumo">
+  <div class="resumo-item resumo-total">
+    <dt class="resumo-rotulo">Custo total</dt>
+    <dd class="resumo-valor">{{ formatarDolar(resumo().total_cost_usd) }}</dd>
+  </div>
+  <div class="resumo-item">
+    <dt class="resumo-rotulo">Total de eventos</dt>
+    <dd class="resumo-valor">{{ resumo().total_events }}</dd>
+  </div>
+  <div class="resumo-item">
+    <dt class="resumo-rotulo">Última atividade</dt>
+    <dd class="resumo-valor resumo-data">
+      {{ resumo().last_activity ? formatarDataHora(resumo().last_activity!) : 'Sem atividade' }}
+    </dd>
+  </div>
+</dl>

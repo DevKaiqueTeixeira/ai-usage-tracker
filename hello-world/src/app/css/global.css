@@ -1,10 +1,12 @@
 /*
  * Estilos globais: fonte, Tailwind (reset + utilitários como .sr-only),
- * cores do projeto e regras base. Os estilos da tela ficam em app.css.
+ * cores do projeto e regras base. Os estilos das telas ficam em app.css, consumo.css e chat.css.
  */
 @import "@fontsource-variable/schibsted-grotesk";
 @import "tailwindcss";
-@import "./app.css"; /* estilos da tela */
+@import "./app.css";     /* estrutura, topo e botões */
+@import "./consumo.css"; /* tela de consumo */
+@import "./chat.css";    /* tela de chat */
 
 /* Cores e fonte do projeto. Viram variáveis CSS: var(--color-violeta), etc. */
 @theme {
@@ -24,6 +26,11 @@
   --color-ia-claude: #6d28d9;
   --color-ia-gemini: #a78bfa;
   --color-ia-devin: #ddd6fe;
+
+  /* Uma cor fixa por ferramenta do case (tela de consumo) */
+  --color-ferramenta-devin: #6d28d9;
+  --color-ferramenta-copilot: #000000;
+  --color-ferramenta-bedrock: #a78bfa;
 }
 
 html,

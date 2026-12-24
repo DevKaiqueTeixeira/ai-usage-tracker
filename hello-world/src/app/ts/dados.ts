@@ -1,4 +1,4 @@
-import { AiProvider, EffortLevel, EffortLevelId } from './tipos';
+import { AiProvider, EffortLevel, EffortLevelId, Tool, UsageUnit } from './tipos';
 
 /** As IAs disponíveis no chat. Preços são inventados. */
 export const AI_PROVIDERS: AiProvider[] = [
@@ -22,3 +22,10 @@ export function findProvider(id: string): AiProvider | undefined {
 export function findLevel(id: EffortLevelId): EffortLevel {
   return EFFORT_LEVELS.find((l) => l.id === id) ?? EFFORT_LEVELS[1];
 }
+
+/** Nome e unidade de cada ferramenta do case (devin = ACUs, copilot = requisições, bedrock = tokens). */
+export const FERRAMENTAS: Record<Tool, { nome: string; unidade: UsageUnit }> = {
+  devin: { nome: 'Devin', unidade: 'ACUs' },
+  copilot: { nome: 'Copilot', unidade: 'requisições' },
+  bedrock: { nome: 'Bedrock', unidade: 'tokens' },
+};

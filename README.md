@@ -4,7 +4,7 @@ Case técnico para a vaga de Engenharia JR (Squad AI Coding Tools). O sistema re
 
 O case pede três partes: uma API em Go, o DynamoDB rodando no LocalStack e um frontend em Angular, tudo subindo com `docker compose up`.
 
-> **Situação atual:** só o frontend foi começado. Ele tem uma tela de chat de IA **simulado**, sem backend, usada para montar a base visual e os componentes. A API, o DynamoDB, o Docker e a tela de consumo pedida no case ainda não existem. Veja [O que falta](#o-que-falta).
+> **Situação atual:** o frontend está pronto, com a **tela de consumo pedida no case**. Ela já faz chamadas HTTP de verdade, que por enquanto são respondidas por uma **API simulada** dentro do próprio Angular. A API em Go, o DynamoDB e o Docker ainda não existem. Veja [O que falta](#o-que-falta).
 
 ---
 
@@ -34,79 +34,112 @@ npm run build      # saída em hello-world/dist/
 
 ---
 
-## O que a tela de chat faz hoje
+## As telas
 
-- Você escolhe uma IA (**GPT, Claude, Devin ou Gemini**) e um nível (**Baixo, Médio ou Alto**) nos botões ao lado de Enviar.
-- O envio é simulado: espera entre 0,6 e 1,5 segundo e devolve **sucesso em cerca de 70% das vezes** ou erro nos outros 30%.
-- Cada resposta com sucesso mostra quanto consumiu: quantidade, unidade (tokens ou ACUs) e custo em dólar.
-- O nível muda o consumo: **Baixo** gasta metade do Médio e **Alto** gasta o dobro.
-- No topo ficam o total gasto na conversa (o número sobe animado) e uma **fita de gasto**: cada resposta vira um trecho do tamanho do seu custo, com uma cor por IA.
-- Respostas com erro mostram o motivo e um botão **Reenviar prompt**. Erros não entram no total.
-- Funciona no celular, tem foco visível no teclado e respeita quem pede menos movimento no sistema.
+### Consumo (pedida no case) — `/consumo`
 
-Os preços são inventados e ficam em [`dados.ts`](hello-world/src/app/ts/dados.ts).
+- Campo **Developer ID** e seletor de **Mês** (começa em `dev-123` e no mês atual).
+- **Cards de resumo:** custo total (o destaque da tela), total de eventos e última atividade.
+- **Por ferramenta:** tabela com eventos, consumo na unidade de cada ferramenta (Devin em ACUs, Copilot em requisições, Bedrock em tokens), custo e a parte de cada uma no custo do mês.
+- **Eventos recentes:** os 20 últimos, do mais recente para o mais antigo.
+- **Estados tratados:**
+  - **Carregando:** blocos piscando no lugar dos dados.
+  - **Erro:** mensagem e botão **Tentar novamente**.
+  - **Vazio:** quando a pessoa não tem eventos no mês. Se ela tiver eventos em outros meses, a lista de eventos recentes continua aparecendo.
+
+Para testar com a API simulada:
+
+| Developer ID | O que acontece |
+|---|---|
+| `dev-123` | Eventos em novembro e dezembro de 2026, nas 3 ferramentas |
+| `dev-456` | Eventos em novembro e dezembro de 2026 |
+| `dev-789` | Só em novembro: dezembro mostra o estado vazio |
+| `dev-erro` | A API responde 500: mostra o estado de erro |
+| qualquer outro | A API responde 404: mostra o estado vazio |
+
+### Chat simulado (extra, não pedido no case) — `/chat`
+
+Tela feita no começo do projeto para montar a base visual. Você escolhe uma IA (GPT, Claude, Devin ou Gemini) e um nível (Baixo, Médio ou Alto), envia um prompt e recebe sucesso (cerca de 70%) ou erro, com o consumo simulado de cada resposta numa fita de gasto. Não fala com a API.
 
 ---
 
 ## Estrutura do frontend
 
-Tudo fica em **3 pastas**, uma por tipo de arquivo:
+Tudo fica em **3 pastas**, uma por tipo de arquivo. Cada componente tem o mesmo nome nas 3: `html/cards-resumo.html` + `ts/cards-resumo.ts`, com os estilos em `css/consumo.css`.
 
 ```
 hello-world/src/app/
 ├── html/
-│   └── app.html          # a tela inteira: topo, gasto, conversa e caixa de prompt
+│   ├── app.html                 # topo com o menu + a tela da rota
+│   ├── pagina-consumo.html      # tela de consumo: filtros e os 4 estados
+│   ├── cards-resumo.html        # custo total, eventos, última atividade
+│   ├── tabela-ferramentas.html  # detalhamento por ferramenta
+│   ├── lista-eventos.html       # eventos recentes
+│   └── pagina-chat.html         # tela de chat (extra)
 ├── css/
-│   ├── global.css        # fonte, Tailwind, cores do projeto e regras base
-│   └── app.css           # estilos da tela, em CSS puro e comentado
+│   ├── global.css               # fonte, Tailwind, cores e regras base
+│   ├── app.css                  # estrutura, topo, menu e botões
+│   ├── consumo.css              # tela de consumo e seus componentes
+│   └── chat.css                 # tela de chat
 └── ts/
-    ├── app.ts            # o componente da tela: estado e ações (enviar, reenviar, limpar)
-    ├── app.config.ts     # configuração do Angular
-    ├── chat.service.ts   # simula o envio do prompt (sucesso, erro, consumo)
-    ├── consumo.ts        # cálculo do gasto e formatação (US$, tokens)
-    ├── dados.ts          # as 4 IAs, os níveis e os preços
-    ├── tipos.ts          # tipos (ChatMessage, Usage, AiProvider…)
-    └── *.spec.ts         # testes, ao lado do código que testam
+    ├── app.ts, app.routes.ts, app.config.ts   # raiz, rotas e configuração
+    ├── pagina-consumo.ts        # estado da tela e a consulta (resumo + eventos juntos)
+    ├── cards-resumo.ts          # componente: recebe o resumo
+    ├── tabela-ferramentas.ts    # componente: recebe o resumo e monta as linhas
+    ├── lista-eventos.ts         # componente: recebe os eventos
+    ├── consumo.service.ts       # chamadas HTTP à API do case
+    ├── api-simulada.ts          # interceptor que responde no lugar da API em Go
+    ├── dados-simulados.ts       # 16 eventos de exemplo (3 devs, 3 ferramentas, 2 meses)
+    ├── formatacao.ts            # US$, quantidades, datas e meses em pt-BR
+    ├── tipos.ts                 # tipos do case (Summary, UsageEvent…) e do chat
+    ├── dados.ts                 # nomes e unidades das ferramentas; IAs do chat
+    ├── pagina-chat.ts, chat.service.ts, resumo-chat.ts   # chat (extra)
+    └── *.spec.ts                # testes, ao lado do código que testam
 ```
 
 Onde mexer:
 
 | Quero mudar… | Arquivo |
 |---|---|
-| O que aparece na tela | `html/app.html` |
-| Cores, tamanhos, espaçamentos | `css/app.css` (cores em `css/global.css`) |
-| O que acontece ao clicar | `ts/app.ts` |
-| IAs, níveis e preços | `ts/dados.ts` |
-| A simulação do envio | `ts/chat.service.ts` |
+| O que aparece na tela de consumo | `html/pagina-consumo.html` e os 3 componentes |
+| Cores, tamanhos, espaçamentos | `css/consumo.css` (cores em `css/global.css`) |
+| Como a tela consulta e trata erros | `ts/pagina-consumo.ts` |
+| As URLs da API | `ts/consumo.service.ts` |
+| Os dados de exemplo | `ts/dados-simulados.ts` |
 
 ---
+
 ## Decisões tomadas
 
 | Decisão | Por quê |
 |---|---|
 | **Angular 20** em vez do mais recente | O Angular CLI mais novo exige Node 24.15+, e a máquina tem Node 24.11. O Angular 20 roda nessa versão e atende o "Angular 17+" do case. |
-| **3 pastas: `html/`, `css/` e `ts/`** | A estrutura anterior tinha muitas pastas e componentes pequenos para um case de uma tela. Agora cada tipo de arquivo tem o seu lugar e fica fácil saber onde mexer. |
-| **CSS puro com classes nomeadas** | Os estilos ficam em `css/app.css` com nomes em português (`.fita`, `.msg-erro`, `.caixa`), em vez de classes Tailwind espalhadas no HTML. O Tailwind continua instalado para o reset e as cores (`@theme`). |
-| **Nomes em português, tipos em inglês** | Arquivos, classes CSS e funções da tela estão em português. Os tipos e o service seguem os nomes em inglês do JSON do case (`cost_usd`…), para combinar com a API quando ela existir. |
-| **Signals e componente standalone** | É o jeito atual do Angular: estado simples, sem NgModules. Todo o estado da conversa fica em `ts/app.ts`. |
-| **Chat simulado no frontend** | Permite montar e testar a tela antes de existir backend. Quando a API existir, só o `ChatService` muda. |
-| **Consumo com os campos do case** | Cada resposta gera `quantity`, `unit` e `costUsd`, os mesmos dados do evento de consumo do case. A ideia é que o chat sirva depois para gerar eventos de verdade. |
-| **Nível como multiplicador** | Baixo x0,5, Médio x1 e Alto x2. É simples de explicar e de testar. |
-| **Fita de gasto como destaque** | Seguindo a skill `frontend-design`, a tela tem um único elemento chamativo, e ele mostra um dado real (gasto por IA) em vez de enfeite. |
+| **3 pastas: `html/`, `css/` e `ts/`** | A primeira versão tinha muitas pastas para um case de uma tela. Agora cada tipo de arquivo tem o seu lugar, e cada componente tem o mesmo nome nas pastas. |
+| **Tela de consumo dividida em 3 componentes** | O case avalia "componentes, service, tipagem e estados". A página guarda o estado e faz a consulta; os componentes só recebem dados (`input`) e mostram. |
+| **API simulada como interceptor do HttpClient** | O `ConsumoService` já faz as requisições reais (`/api/developers/{id}/summary` e `/events`). O interceptor responde no lugar da API em Go, com os mesmos formatos, status (404, 400, 500) e regras (limite de 1 a 100, ordem dos eventos). Quando a API existir, basta tirar uma linha do `app.config.ts`. |
+| **Resumo e eventos buscados juntos (`forkJoin`)** | A tela só sai do carregando quando os dois chegam, sem mostrar metade dos dados. Uma nova consulta cancela a anterior. |
+| **404 tratado como vazio, não como erro** | Para a API, 404 é "developer sem dados". Para quem usa a tela, isso é uma busca sem resultado, não uma falha. |
+| **Tipos com os nomes do JSON do case** | `Summary`, `UsageEvent` e `ToolSummary` usam `total_cost_usd`, `by_tool`… exatamente como a API vai responder, sem conversão. |
+| **CSS puro com classes nomeadas** | Os estilos têm nomes em português (`.resumo`, `.tabela`, `.estado-erro`) em vez de classes Tailwind espalhadas no HTML. O Tailwind continua instalado para o reset e as cores (`@theme`). |
+| **Signals e componentes standalone** | É o jeito atual do Angular: estado simples, sem NgModules. |
+| **Valores em formato brasileiro** | `US$ 1.234,50`, `60.500 tokens`, `22 de dez. de 2026, 11:05`. Valores abaixo de 1 centavo ganham 4 casas para não virar `US$ 0,00`. |
 | **Paleta preto, branco e violeta; fonte Schibsted Grotesk** | Pedido do projeto. A fonte é instalada pelo npm (`@fontsource-variable`), então funciona sem internet e dentro do Docker. |
-| **Valores em formato brasileiro** | As funções `formatarDolar` e `formatarQuantidade` mostram `US$ 1.234,50` e `1.240 tokens`. Valores abaixo de 1 centavo ganham 4 casas para não virar `US$ 0,00`. |
 
 ---
 
 ## Testes
 
-20 testes unitários, todos passando. Eles verificam comportamento, não só cobertura:
+41 testes unitários, todos passando. Eles verificam comportamento, não só cobertura:
 
-- **`chat.service.spec`:** sucesso e erro conforme o sorteio, custo calculado, nível alto e baixo, Devin em ACUs, atraso simulado e IA inexistente.
-- **`consumo.spec`:** soma do total, mensagens com erro e do usuário ignoradas, conversa vazia, formato do dólar e da quantidade.
-- **`app.spec`:** a tela de verdade: estado vazio, troca de IA e nível, não envia texto vazio, envio com sucesso, erro com "Reenviar prompt" e os trechos da fita somando 100% da barra (bug real encontrado no navegador).
+- **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados.
+- **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, limite padrão 20 e `developer_id` escapado na URL.
+- **`api-simulada.spec`:** cálculo do resumo do mês (total, por ferramenta, última atividade), meses sem eventos, ordem e limite dos eventos, 404, 400 para mês e limite inválidos, 500 para `dev-erro`.
+- **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
+- **`app.spec`:** o topo e o menu com as duas telas.
+- **Chat (extra):** `chat.service.spec`, `resumo-chat.spec` e `pagina-chat.spec`.
 
 ---
+
 ## Histórico do processo
 
 1. **Projeto criado.** Angular 20 com Tailwind v4 e um "Hello World" para validar o setup.
@@ -118,6 +151,8 @@ Onde mexer:
 7. **Segundo redesenho.** A lista lateral de modelos foi trocada por 4 IAs com níveis. Entraram o consumo por resposta, o total animado e a fita de gasto.
 8. **Bug encontrado e corrigido.** A fita ocupava só uma pontinha da barra porque os pesos do `flex-grow` somavam menos de 1. Agora cada trecho recebe sua fração do total, e há um teste para isso.
 9. **Aviso do editor nos `tsconfig`.** O editor marcava erro na linha do `outDir` em `tsconfig.app.json`. Versões novas do TypeScript pedem um `rootDir` explícito quando há `outDir`. Foi adicionado `"rootDir": "./src"` em `tsconfig.app.json` e `tsconfig.spec.json`, sem mudança no build.
+10. **Simplificação em 3 pastas.** A estrutura tinha ficado grande demais (core, shared, features, layout, 12 componentes). Tudo foi juntado em `html/`, `css/` e `ts/`.
+11. **Tela de consumo do case.** Revisando o frontend contra o enunciado, faltavam a tela pedida, componentes separados e chamadas HTTP. A tela de consumo virou a principal, com 3 componentes, `ConsumoService` com `HttpClient` e uma API simulada por interceptor. O chat ficou como tela extra em `/chat`. Os testes de verdade acharam um bug na API simulada: ela não lia parâmetros escritos direto na URL (`?month=abc`).
 
 ---
 
@@ -125,10 +160,10 @@ Onde mexer:
 
 Este projeto foi desenvolvido com o **Claude Code** (modelo Claude Opus 5.5), conversando em português dentro do app desktop.
 
-- **O que eu decidi:** a ideia da tela de chat, as IAs e os níveis, as cores (preto, branco e violeta), componentes em português e quando trocar de direção (ex.: tirar a lista lateral e ficar com 4 IAs).
-- **O que a IA fez:** gerou o código Angular, os testes e este README. Também sugeriu a estrutura de pastas e a fita de gasto, e instalou a skill `frontend-design`, cujas regras seguiu no redesenho.
-- **Como validei:** cada etapa terminou com build, testes unitários e uso real da tela no navegador, no desktop e no celular. Foi assim que apareceu o bug da fita.
-- **Desvios do case:** a IA avisou quando uma ideia fugia do enunciado. Por exemplo, a tela de chat não é pedida, e a API do case aceita só `devin`, `copilot` e `bedrock`.
+- **O que eu decidi:** a ideia da tela de chat, as IAs e os níveis, as cores (preto, branco e violeta), nomes em português, a estrutura em 3 pastas e quando trocar de direção (ex.: tirar a lista lateral, simplificar as pastas, priorizar a tela do case).
+- **O que a IA fez:** gerou o código Angular, os testes e este README. Também sugeriu a fita de gasto, a API simulada por interceptor e a divisão da tela de consumo em componentes, e instalou a skill `frontend-design`, cujas regras seguiu no visual.
+- **Como validei:** cada etapa terminou com build, testes unitários e uso real da tela no navegador, no desktop e no celular, passando por todos os estados (carregando, erro, vazio, pronto). Foi assim que apareceram o bug da fita e os problemas de espaçamento nos números.
+- **Desvios do case:** pedi para a IA avisar quando uma ideia fugisse do enunciado. Foi assim que a tela de consumo virou prioridade: a de chat não é pedida, e a API do case aceita só `devin`, `copilot` e `bedrock`.
 
 Ver também [O que falta](#o-que-falta).
 
@@ -142,12 +177,15 @@ Pedido pelo case e ainda não feito:
 - [ ] **DynamoDB no LocalStack**, com a tabela criada no startup e a modelagem explicada aqui
 - [ ] **`docker compose up`** subindo LocalStack, API e frontend
 - [ ] **`scripts/seed.sh`** com 15+ eventos válidos e 2 a 3 inválidos
-- [ ] **Tela de consumo do case**: `developer_id`, seletor de mês, cards de resumo, tabela por ferramenta, eventos recentes e estados de carregando, erro e vazio
-- [ ] **Ligação frontend ↔ API** (proxy do Angular ou CORS), documentada aqui
+- [ ] **Ligação frontend ↔ API:** proxy do Angular de `/api` para a API em Go, e tirar a API simulada do `app.config.ts`
 - [ ] **Testes no backend** (validação do evento e cálculo do resumo)
+
+Feito:
+
+- [x] **Tela de consumo do case**: `developer_id`, seletor de mês, cards de resumo, tabela por ferramenta, eventos recentes e estados de carregando, erro e vazio
+- [x] **Testes no frontend** (41)
 
 Ajustes conhecidos:
 
 - [ ] Renomear a pasta `hello-world` para `frontend`, como na estrutura sugerida pelo case
-- [ ] Mapear as IAs do chat para as ferramentas aceitas pela API (`devin`, `copilot`, `bedrock`). Por exemplo, Claude, GPT e Gemini como modelos dentro de Bedrock.
-- [ ] Os preços e o consumo do chat são inventados e precisam vir da API
+- [ ] Decidir se o chat fica no projeto final. Ele não é pedido, e as IAs dele (GPT, Claude, Gemini) não batem com as ferramentas da API (`devin`, `copilot`, `bedrock`).

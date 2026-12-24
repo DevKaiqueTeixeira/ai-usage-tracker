@@ -1,0 +1,30 @@
+<!-- Eventos mais recentes. Lógica: ts/lista-eventos.ts | Estilos: css/consumo.css -->
+<section class="secao" aria-labelledby="titulo-eventos">
+  <h2 id="titulo-eventos" class="secao-titulo">Eventos recentes</h2>
+  <p class="secao-legenda">Os {{ eventos().length }} mais recentes, de qualquer mês.</p>
+
+  <div class="tabela-rolagem">
+    <table class="tabela">
+      <thead>
+        <tr>
+          <th scope="col">Quando</th>
+          <th scope="col">Ferramenta</th>
+          <th scope="col" class="num">Consumo</th>
+          <th scope="col" class="num">Custo</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (evento of eventos(); track evento.event_id) {
+          <tr>
+            <td class="quando">{{ formatarDataHora(evento.timestamp) }}</td>
+            <td>
+              <span class="ferramenta"><span class="ferramenta-cor" [attr.data-ferramenta]="evento.tool"></span>{{ nome(evento) }}</span>
+            </td>
+            <td class="num">{{ consumo(evento) }}</td>
+            <td class="num">{{ formatarDolar(evento.cost_usd) }}</td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

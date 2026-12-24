@@ -1,0 +1,36 @@
+<!-- Detalhamento por ferramenta. Lógica: ts/tabela-ferramentas.ts | Estilos: css/consumo.css -->
+<section class="secao" aria-labelledby="titulo-ferramentas">
+  <h2 id="titulo-ferramentas" class="secao-titulo">Por ferramenta</h2>
+
+  <div class="tabela-rolagem">
+    <table class="tabela">
+      <thead>
+        <tr>
+          <th scope="col">Ferramenta</th>
+          <th scope="col" class="num">Eventos</th>
+          <th scope="col" class="num">Consumo</th>
+          <th scope="col" class="num">Custo</th>
+          <th scope="col">Parte do custo</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (linha of linhas(); track linha.tool) {
+          <tr>
+            <td>
+              <span class="ferramenta"><span class="ferramenta-cor" [attr.data-ferramenta]="linha.tool"></span>{{ linha.nome }}</span>
+            </td>
+            <td class="num">{{ linha.events }}</td>
+            <td class="num">{{ consumo(linha) }}</td>
+            <td class="num">{{ formatarDolar(linha.cost_usd) }}</td>
+            <td>
+              <span class="parte">
+                <span class="parte-barra"><span [style.--parte]="linha.parte"></span></span>
+                <span class="parte-numero">{{ porcentagem(linha.parte) }}</span>
+              </span>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+</section>

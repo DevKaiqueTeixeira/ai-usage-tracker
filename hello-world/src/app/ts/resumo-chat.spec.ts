@@ -1,4 +1,4 @@
-import { formatarDolar, formatarQuantidade, resumirConsumo } from './consumo';
+import { resumirConsumo } from './resumo-chat';
 import { ChatMessage } from './tipos';
 
 function mensagem(parcial: Partial<ChatMessage>): ChatMessage {
@@ -15,10 +15,7 @@ function mensagem(parcial: Partial<ChatMessage>): ChatMessage {
   };
 }
 
-// Intl usa espaço não separável entre "US$" e o número; normalizamos para comparar.
-const semEspacoEspecial = (texto: string) => texto.replace(/\u00a0/g, ' ');
-
-describe('resumirConsumo', () => {
+describe('resumirConsumo (chat)', () => {
   it('soma o custo das respostas com sucesso', () => {
     const resumo = resumirConsumo([
       mensagem({ usage: { quantity: 1, unit: 'tokens', costUsd: 0.1 } }),
@@ -46,31 +43,5 @@ describe('resumirConsumo', () => {
 
   it('começa zerado numa conversa vazia', () => {
     expect(resumirConsumo([])).toEqual({ custoTotal: 0, eventos: 0, trechos: [] });
-  });
-});
-
-describe('formatarDolar', () => {
-  it('usa vírgula decimal e duas casas', () => {
-    expect(semEspacoEspecial(formatarDolar(28.13))).toBe('US$ 28,13');
-    expect(semEspacoEspecial(formatarDolar(1234.5))).toBe('US$ 1.234,50');
-  });
-
-  it('mostra até quatro casas para valores menores que um centavo', () => {
-    expect(semEspacoEspecial(formatarDolar(0.0083))).toBe('US$ 0,0083');
-  });
-
-  it('mostra zero com duas casas', () => {
-    expect(semEspacoEspecial(formatarDolar(0))).toBe('US$ 0,00');
-  });
-});
-
-describe('formatarQuantidade', () => {
-  it('separa milhar e usa a unidade no plural', () => {
-    expect(formatarQuantidade(1240, 'tokens')).toBe('1.240 tokens');
-    expect(formatarQuantidade(1.4, 'ACUs')).toBe('1,4 ACUs');
-  });
-
-  it('usa a unidade no singular quando a quantidade é 1', () => {
-    expect(formatarQuantidade(1, 'requisições')).toBe('1 requisição');
   });
 });

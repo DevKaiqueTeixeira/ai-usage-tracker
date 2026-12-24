@@ -1,0 +1,272 @@
+/*
+ * Estilos da tela de consumo (html/pagina-consumo.html) e dos seus componentes
+ * (cards-resumo, tabela-ferramentas, lista-eventos).
+ * Ordem: página e filtros, estados, resumo, seções e tabelas.
+ */
+
+/* ---------- Página e filtros ---------- */
+
+.consumo {
+  padding-top: 2rem;
+  padding-bottom: 4rem;
+}
+
+.consumo-titulo {
+  font-size: 26px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.filtros {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.campo {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--color-grafite);
+}
+
+.campo input {
+  height: 2.5rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 0.5rem;
+  background: var(--color-papel);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-tinta);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.campo input:focus {
+  outline: none;
+  border-color: var(--color-violeta);
+  box-shadow: 0 0 0 3px var(--color-lavanda);
+}
+
+.campo-dev input {
+  width: 12rem;
+}
+
+/* Quem e qual mês estão na tela */
+.periodo {
+  margin-top: 2.5rem;
+  font-size: 14px;
+  color: var(--color-grafite);
+}
+
+/* ---------- Estados: carregando, erro e vazio ---------- */
+
+.carregando {
+  display: block;
+}
+
+.esqueleto {
+  display: block;
+  height: 1.5rem;
+  border-radius: 0.375rem;
+  background: var(--color-lavanda);
+  animation: pulsar 1.2s ease-in-out infinite;
+}
+
+.esqueleto-grande {
+  height: 2.5rem;
+}
+
+.esqueleto-tabela {
+  height: 9rem;
+  margin-top: 2.5rem;
+}
+
+@keyframes pulsar {
+  50% {
+    opacity: 0.5;
+  }
+}
+
+.estado {
+  margin-top: 2.5rem;
+  padding: 1.25rem 1.5rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 0.75rem;
+  font-size: 14px;
+  color: var(--color-grafite);
+}
+
+.estado-titulo {
+  margin-bottom: 0.25rem;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--color-tinta);
+}
+
+.estado-erro {
+  border-color: #fecaca;
+  border-left: 3px solid #dc2626;
+  background: #fef2f2;
+  color: #991b1b;
+}
+
+.estado-erro .estado-titulo {
+  color: #7f1d1d;
+}
+
+/* ---------- Resumo (cards) ---------- */
+
+.resumo {
+  display: grid;
+  gap: 1.5rem;
+  margin-top: 1rem;
+  padding-bottom: 2rem;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.carregando .resumo {
+  margin-top: 2.5rem;
+}
+
+@media (min-width: 640px) {
+  .resumo {
+    grid-template-columns: 2fr 1fr 1.4fr;
+    align-items: end;
+  }
+}
+
+.resumo-rotulo {
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.resumo-valor {
+  margin-top: 0.25rem;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+/* O custo total é o destaque da tela */
+.resumo-total .resumo-valor {
+  font-size: 44px;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  color: var(--color-violeta);
+}
+
+.resumo-data {
+  font-size: 16px;
+}
+
+/* ---------- Seções e tabelas ---------- */
+
+.secao {
+  margin-top: 2.5rem;
+}
+
+.secao-titulo {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.secao-legenda {
+  margin-top: 0.125rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+/* No celular a tabela rola para o lado em vez de quebrar a tela */
+.tabela-rolagem {
+  margin-top: 0.75rem;
+  overflow-x: auto;
+}
+
+.tabela {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  white-space: nowrap;
+}
+
+.tabela th {
+  padding: 0.5rem 1rem 0.5rem 0;
+  border-bottom: 1px solid var(--color-linha);
+  text-align: left;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-grafite);
+}
+
+.tabela td {
+  padding: 0.75rem 1rem 0.75rem 0;
+  border-bottom: 1px solid var(--color-linha);
+}
+
+.tabela th:last-child,
+.tabela td:last-child {
+  padding-right: 0;
+}
+
+/* Números alinhados à direita. Sem tabular-nums: nesta fonte ele separa "33 , 76". */
+.tabela .num {
+  text-align: right;
+}
+
+.quando {
+  color: var(--color-grafite);
+}
+
+.ferramenta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-weight: 500;
+}
+
+.ferramenta-cor {
+  width: 0.625rem;
+  height: 0.625rem;
+  border-radius: 2px;
+}
+
+/* Cor de cada ferramenta do case */
+[data-ferramenta="devin"] { background: var(--color-ferramenta-devin); }
+[data-ferramenta="copilot"] { background: var(--color-ferramenta-copilot); }
+[data-ferramenta="bedrock"] { background: var(--color-ferramenta-bedrock); }
+
+/* Barrinha com a parte do custo (--parte, de 0 a 1, vem do ts/tabela-ferramentas.ts) */
+.parte {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 8rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.parte-barra {
+  flex: 1;
+  height: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-lavanda);
+}
+
+/* Largura fixa para o %, assim todas as barras ficam do mesmo tamanho */
+.parte-numero {
+  width: 2.5rem;
+  text-align: right;
+}
+
+.parte-barra span {
+  display: block;
+  width: calc(var(--parte) * 100%);
+  height: 100%;
+  background: var(--color-violeta);
+}

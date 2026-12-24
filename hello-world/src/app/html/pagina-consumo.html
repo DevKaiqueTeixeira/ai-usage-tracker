@@ -1,0 +1,72 @@
+<!--
+  Tela de consumo (a pedida no case).
+  Lógica: ts/pagina-consumo.ts | Estilos: css/consumo.css
+  Partes: filtros, depois um dos estados: carregando, erro, vazio ou pronto (cards + tabela + eventos).
+-->
+<div class="coluna consumo">
+  <h1 class="consumo-titulo">Consumo de IA</h1>
+
+  <!-- Filtros: developer_id e mês -->
+  <form class="filtros" (submit)="consultar($event)">
+    <label class="campo campo-dev">
+      Developer ID
+      <input
+        type="text"
+        name="developer_id"
+        autocomplete="off"
+        spellcheck="false"
+        [value]="developerId()"
+        (input)="developerId.set($any($event.target).value)"
+      />
+    </label>
+    <label class="campo">
+      Mês
+      <input type="month" name="month" [max]="mesMaximo" [value]="mes()" (input)="mes.set($any($event.target).value)" />
+    </label>
+    <button type="submit" class="botao botao-primario" [disabled]="!podeConsultar()">Consultar</button>
+  </form>
+  <p class="dica">Dados simulados até a API em Go existir. Teste com dev-123, dev-456, dev-789 ou dev-erro.</p>
+
+  @switch (estado()) {
+    @case ('carregando') {
+      <div class="carregando" role="status" aria-busy="true">
+        <span class="sr-only">Carregando o consumo de {{ consultado().developerId }}…</span>
+        <div class="resumo" aria-hidden="true">
+          <span class="esqueleto esqueleto-grande"></span>
+          <span class="esqueleto"></span>
+          <span class="esqueleto"></span>
+        </div>
+        <span class="esqueleto esqueleto-tabela" aria-hidden="true"></span>
+      </div>
+    }
+
+    @case ('erro') {
+      <div class="estado estado-erro" role="alert">
+        <p class="estado-titulo">Não foi possível carregar o consumo</p>
+        <p>{{ mensagemErro() }}</p>
+        <button type="button" class="botao botao-secundario" (click)="consultar()">Tentar novamente</button>
+      </div>
+    }
+
+    @case ('vazio') {
+      <div class="estado">
+        <p class="estado-titulo">
+          Nenhum evento de {{ consultado().developerId }} em {{ formatarMes(consultado().mes) }}
+        </p>
+        <p>Confira o Developer ID ou escolha outro mês.</p>
+      </div>
+      @if (eventos().length > 0) {
+        <app-lista-eventos [eventos]="eventos()" />
+      }
+    }
+
+    @case ('pronto') {
+      <p class="periodo">{{ consultado().developerId }}, {{ formatarMes(consultado().mes) }}</p>
+      @if (resumo(); as resumo) {
+        <app-cards-resumo [resumo]="resumo" />
+        <app-tabela-ferramentas [resumo]="resumo" />
+      }
+      <app-lista-eventos [eventos]="eventos()" />
+    }
+  }
+</div>
