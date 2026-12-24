@@ -3,20 +3,16 @@ import { Component, input, model } from '@angular/core';
 import { Opcao } from '../opcao.model';
 
 const BASE =
-  'flex-1 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition ' +
-  'focus-visible:outline-2 focus-visible:outline-violet-500 disabled:opacity-50';
-const SELECIONADA = 'bg-white text-violet-700 shadow-sm ring-1 ring-neutral-200';
-const NAO_SELECIONADA = 'text-neutral-500 hover:text-neutral-900';
+  'rounded-md px-2.5 py-1 text-[13px] font-medium transition-colors ' +
+  'focus-visible:outline-2 focus-visible:outline-violeta disabled:cursor-not-allowed';
+const SELECIONADA = 'bg-papel text-violeta shadow-sm';
+const NAO_SELECIONADA = 'text-grafite hover:text-tinta';
 
 /** Controle segmentado: uma faixa de opções onde só uma fica selecionada. */
 @Component({
   selector: 'app-grupo-opcoes',
   template: `
-    <div
-      class="flex gap-1 overflow-x-auto rounded-xl bg-neutral-100 p-1"
-      role="radiogroup"
-      [attr.aria-label]="rotulo()"
-    >
+    <div class="inline-flex gap-0.5 rounded-lg bg-lavanda p-0.5" role="radiogroup" [attr.aria-label]="rotulo()">
       @for (opcao of opcoes(); track opcao.valor) {
         <button
           type="button"

@@ -1,28 +1,38 @@
-import { ProviderId } from './ai-provider.model';
+import { EffortLevelId, UsageUnit } from './ai-provider.model';
 
 export type MessageRole = 'user' | 'assistant';
 export type MessageStatus = 'success' | 'error';
+
+/** Quanto uma resposta consumiu. Os campos seguem o evento de consumo do case. */
+export interface Usage {
+  quantity: number;
+  unit: UsageUnit;
+  costUsd: number;
+}
 
 export interface ChatMessage {
   id: string;
   role: MessageRole;
   content: string;
-  providerId: ProviderId;
-  modelId: string;
-  /** Nome do modelo para exibição, ex.: "Opus 5.5". */
-  modelName: string;
+  providerId: string;
+  /** Nome da IA para exibição, ex.: "Claude". */
+  providerName: string;
+  level: EffortLevelId;
   status: MessageStatus;
   createdAt: Date;
-  /** Em respostas com erro: o prompt original, para permitir "tentar novamente". */
+  /** Só em respostas com sucesso. */
+  usage?: Usage;
+  /** Em respostas com erro: o prompt original, para permitir reenviar. */
   prompt?: string;
 }
 
 export interface ChatRequest {
   prompt: string;
-  providerId: ProviderId;
-  modelId: string;
+  providerId: string;
+  level: EffortLevelId;
 }
 
 export interface ChatReply {
   content: string;
+  usage: Usage;
 }

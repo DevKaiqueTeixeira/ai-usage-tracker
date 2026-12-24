@@ -1,44 +1,36 @@
-import { Component, computed, input, model } from '@angular/core';
+import { Component, input, model } from '@angular/core';
 
-import { AiProvider } from '../../../../core/models/ai-provider.model';
-import { CampoSelecaoComponent } from '../../../../shared/ui/campo-selecao/campo-selecao.component';
+import { AI_PROVIDERS, EFFORT_LEVELS } from '../../../../core/data/ai-providers';
+import { EffortLevelId } from '../../../../core/models/ai-provider.model';
 import { GrupoOpcoesComponent } from '../../../../shared/ui/grupo-opcoes/grupo-opcoes.component';
 import { Opcao } from '../../../../shared/ui/opcao.model';
 
-/** Escolha da ferramenta (Copilot, Devin…) e do modelo dela. */
+/** Escolha da IA (GPT, Claude, Devin, Gemini) e do nível dela (baixo, médio, alto). */
 @Component({
   selector: 'app-seletor-ia',
-  imports: [CampoSelecaoComponent, GrupoOpcoesComponent],
+  imports: [GrupoOpcoesComponent],
+  host: { class: 'flex flex-wrap items-center gap-2' },
   template: `
-    <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
-      <app-grupo-opcoes
-        rotulo="Ferramenta"
-        [opcoes]="opcoesFerramenta()"
-        [desabilitado]="desabilitado()"
-        [(valor)]="ferramentaId"
-      />
-      <app-campo-selecao
-        class="sm:w-48"
-        rotulo="Modelo"
-        [opcoes]="opcoesModelo()"
-        [desabilitado]="desabilitado()"
-        [(valor)]="modeloId"
-      />
-    </div>
+    <app-grupo-opcoes
+      rotulo="IA"
+      [opcoes]="opcoesIa"
+      [desabilitado]="desabilitado()"
+      [(valor)]="iaId"
+    />
+    <app-grupo-opcoes
+      rotulo="Nível"
+      [opcoes]="opcoesNivel"
+      [desabilitado]="desabilitado()"
+      [valor]="nivel()"
+      (valorChange)="nivel.set($any($event))"
+    />
   `,
 })
 export class SeletorIaComponent {
-  readonly ferramentas = input.required<AiProvider[]>();
-  readonly ferramentaId = model.required<string>();
-  readonly modeloId = model.required<string>();
+  readonly iaId = model.required<string>();
+  readonly nivel = model.required<EffortLevelId>();
   readonly desabilitado = input(false);
 
-  protected readonly opcoesFerramenta = computed<Opcao[]>(() =>
-    this.ferramentas().map((f) => ({ valor: f.id, rotulo: f.name })),
-  );
-
-  protected readonly opcoesModelo = computed<Opcao[]>(() => {
-    const ferramenta = this.ferramentas().find((f) => f.id === this.ferramentaId());
-    return (ferramenta?.models ?? []).map((m) => ({ valor: m.id, rotulo: m.name }));
-  });
+  protected readonly opcoesIa: Opcao[] = AI_PROVIDERS.map((p) => ({ valor: p.id, rotulo: p.name }));
+  protected readonly opcoesNivel: Opcao[] = EFFORT_LEVELS.map((l) => ({ valor: l.id, rotulo: l.name }));
 }

@@ -11,10 +11,10 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('mostra o menu lateral com o nome do sistema', () => {
+  it('mostra a barra superior com o nome do sistema', () => {
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
     const compiled = fixture.nativeElement as HTMLElement;
-    expect(compiled.querySelector('aside')?.textContent).toContain('AI Usage Tracker');
+    expect(compiled.querySelector('header')?.textContent).toContain('AI Usage Tracker');
   });
 });

@@ -1,9 +1,46 @@
+@import "@fontsource-variable/schibsted-grotesk";
 @import "tailwindcss";
+
+/*
+ * Tokens de design do projeto.
+ * Paleta: preto, branco e violeta. Use estes nomes nas classes (bg-tinta, text-violeta…).
+ */
+@theme {
+  --font-sans: "Schibsted Grotesk Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --color-tinta: #000000;        /* fundo do menu e do painel de modelos */
+  --color-papel: #ffffff;        /* fundo da conversa */
+  --color-violeta: #6d28d9;      /* ação principal, mensagens do usuário, custo */
+  --color-violeta-escuro: #5b21b6;
+  --color-violeta-vivo: #a78bfa; /* destaque sobre fundo preto */
+  --color-lavanda: #f3effe;      /* fundos suaves e seleção */
+  --color-grafite: #5b5966;      /* texto secundário */
+  --color-linha: #e9e6f0;        /* bordas e divisórias */
+
+  /* Uma cor fixa por IA, usada na fita de gasto e na legenda */
+  --color-ia-gpt: #000000;
+  --color-ia-claude: #6d28d9;
+  --color-ia-gemini: #a78bfa;
+  --color-ia-devin: #ddd6fe;
+}
 
 @layer base {
   html,
   body {
-    @apply h-full bg-neutral-50 text-neutral-900 antialiased;
-    font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    @apply h-full bg-tinta text-tinta antialiased;
+  }
+
+  ::selection {
+    @apply bg-violeta text-papel;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }

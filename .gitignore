@@ -5,3 +5,7 @@ Thumbs.db
 # Configuracoes locais do Claude Code
 .claude/settings.local.json
 
+
+# Atalho (junction) que o 'npx skills' cria para o Claude Code; a skill real fica em .agents/skills
+.claude/skills/
+

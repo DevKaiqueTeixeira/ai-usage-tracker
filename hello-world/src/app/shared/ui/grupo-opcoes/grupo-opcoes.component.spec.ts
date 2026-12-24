@@ -8,10 +8,10 @@ describe('GrupoOpcoesComponent', () => {
   beforeEach(() => {
     fixture = TestBed.createComponent(GrupoOpcoesComponent);
     fixture.componentRef.setInput('opcoes', [
-      { valor: 'devin', rotulo: 'Devin' },
-      { valor: 'copilot', rotulo: 'Copilot' },
+      { valor: 'baixo', rotulo: 'Baixo' },
+      { valor: 'alto', rotulo: 'Alto' },
     ]);
-    fixture.componentRef.setInput('valor', 'devin');
+    fixture.componentRef.setInput('valor', 'baixo');
     fixture.detectChanges();
   });
 
@@ -30,7 +30,7 @@ describe('GrupoOpcoesComponent', () => {
     botoes()[1].click();
     fixture.detectChanges();
 
-    expect(emitidos).toEqual(['copilot']);
+    expect(emitidos).toEqual(['alto']);
     expect(botoes()[1].getAttribute('aria-checked')).toBe('true');
   });
 });
