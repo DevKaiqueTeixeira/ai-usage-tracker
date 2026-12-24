@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Subscription, forkJoin } from 'rxjs';
 
 import { CardsResumo } from './cards-resumo';
-import { ConsumoService } from './consumo.service';
+import { ConsumoService, descreverErroApi } from './consumo.service';
 import { formatarMes, mesAtual } from './formatacao';
 import { ListaEventos } from './lista-eventos';
 import { TabelaFerramentas } from './tabela-ferramentas';
@@ -77,17 +77,9 @@ export class PaginaConsumo {
           this.estado.set('vazio');
           return;
         }
-        this.mensagemErro.set(descreverErro(erro));
+        this.mensagemErro.set(descreverErroApi(erro));
         this.estado.set('erro');
       },
     });
   }
-}
-
-/** Transforma o erro HTTP numa frase para a tela. */
-export function descreverErro(erro: HttpErrorResponse): string {
-  if (erro.status === 0) return 'Não foi possível falar com a API. Confira se ela está rodando.';
-  const primeiro = erro.error?.errors?.[0];
-  if (erro.status === 400 && primeiro) return `Parâmetro inválido: ${primeiro.field} ${primeiro.message}.`;
-  return `A API respondeu com erro ${erro.status}. Tente de novo em instantes.`;
 }

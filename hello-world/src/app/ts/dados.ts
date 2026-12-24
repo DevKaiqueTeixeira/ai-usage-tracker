@@ -1,11 +1,18 @@
 import { AiProvider, EffortLevel, EffortLevelId, Tool, UsageUnit } from './tipos';
 
-/** As IAs disponíveis no chat. Preços são inventados. */
+/**
+ * As IAs disponíveis no chat. Preços são inventados.
+ * Cada uma é gravada na API como uma das 3 ferramentas aceitas pelo case:
+ *   GPT    → copilot (o Copilot usa modelos GPT), em requisições
+ *   Claude → bedrock (modelos servidos pela AWS), em tokens
+ *   Devin  → devin, em ACUs
+ *   Gemini → bedrock, em tokens
+ */
 export const AI_PROVIDERS: AiProvider[] = [
-  { id: 'gpt', name: 'GPT', vendor: 'OpenAI', unit: 'tokens', costPerUnit: 0.00001 },
-  { id: 'claude', name: 'Claude', vendor: 'Anthropic', unit: 'tokens', costPerUnit: 0.000015 },
-  { id: 'devin', name: 'Devin', vendor: 'Cognition', unit: 'ACUs', costPerUnit: 2.25 },
-  { id: 'gemini', name: 'Gemini', vendor: 'Google', unit: 'tokens', costPerUnit: 0.000008 },
+  { id: 'gpt', name: 'GPT', vendor: 'OpenAI', unit: 'requisições', costPerUnit: 0.04, tool: 'copilot' },
+  { id: 'claude', name: 'Claude', vendor: 'Anthropic', unit: 'tokens', costPerUnit: 0.000015, tool: 'bedrock' },
+  { id: 'devin', name: 'Devin', vendor: 'Cognition', unit: 'ACUs', costPerUnit: 2.25, tool: 'devin' },
+  { id: 'gemini', name: 'Gemini', vendor: 'Google', unit: 'tokens', costPerUnit: 0.000008, tool: 'bedrock' },
 ];
 
 /** Níveis que toda IA oferece. */

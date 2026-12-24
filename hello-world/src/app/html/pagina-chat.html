@@ -71,6 +71,10 @@
                 <strong>{{ formatarDolar(consumo.costUsd) }}</strong>
               </p>
             }
+            <!-- Resultado do POST /events -->
+            @if (mensagem.registro; as registro) {
+              <p class="msg-registro" [class.msg-registro-erro]="registro.status === 'erro'">{{ registro.mensagem }}</p>
+            }
           </div>
         }
       } @empty {
@@ -78,8 +82,8 @@
         <div class="vazio">
           <h1 class="vazio-titulo">Converse com {{ ia().name }}</h1>
           <p class="vazio-texto">
-            Cada resposta mostra quanto consumiu e entra na fita de gasto lá em cima.
-            Troque de IA ou de nível nos botões ao lado de Enviar.
+            Cada resposta com sucesso é gravada na API como um evento de consumo e
+            aparece na tela de Consumo. Troque de IA ou de nível nos botões ao lado de Enviar.
           </p>
           <ul class="sugestoes">
             @for (sugestao of sugestoes; track sugestao) {
@@ -102,8 +106,25 @@
 
   <!-- Caixa de prompt com a escolha de IA e de nível -->
   <footer class="coluna rodape">
+    <!-- Para quem o evento é gravado na API -->
+    <div class="developer-linha">
+      <label class="developer-campo">
+        Developer
+        <input
+          type="text"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="vazio: reveza entre dev-123, dev-456 e dev-789"
+          [value]="developer()"
+          (input)="developer.set($any($event.target).value)"
+        />
+      </label>
+      <span class="developer-proximo">Próximo envio vai para <strong>{{ proximoDeveloper() }}</strong></span>
+    </div>
+
     <form class="caixa" (submit)="enviar($event)">
       <textarea
+        #caixaTexto
         class="caixa-texto"
         rows="2"
         aria-label="Prompt"
@@ -145,8 +166,8 @@
     </form>
 
     <p class="dica">
-      {{ ia().name }} cobra em {{ ia().unit }}. {{ dicaDoNivel() }}
-      As respostas são simuladas, e cerca de 3 em 10 falham de propósito.
+      {{ ia().name }} cobra em {{ ia().unit }} e é gravado na API como {{ ia().tool }}. {{ dicaDoNivel() }}
+      As respostas são simuladas, e cerca de 3 em 10 falham de propósito (essas não são gravadas).
     </p>
   </footer>
 </main>

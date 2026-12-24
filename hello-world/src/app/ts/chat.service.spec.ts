@@ -45,6 +45,15 @@ describe('ChatService', () => {
     expect(reply?.usage).toEqual({ quantity: 0.5, unit: 'ACUs', costUsd: 1.125 });
   }));
 
+  it('cobra o GPT em requisições inteiras, como o Copilot', fakeAsync(() => {
+    spyOn(Math, 'random').and.returnValue(0.1);
+
+    // (1 + 0.1 * 4) = 1.4 → 1 requisição; 1 * 0.04 = 0.04
+    const reply = enviar({ ...request, providerId: 'gpt' });
+
+    expect(reply?.usage).toEqual({ quantity: 1, unit: 'requisições', costUsd: 0.04 });
+  }));
+
   it('responde com erro quando o sorteio fica acima da taxa de sucesso', fakeAsync(() => {
     spyOn(Math, 'random').and.returnValue(0.95);
     let error: Error | undefined;

@@ -12,6 +12,8 @@ export interface AiProvider {
   unit: UsageUnit;
   /** Preço simulado, em dólar, de uma unidade de consumo no nível médio. */
   costPerUnit: number;
+  /** Ferramenta do case em que o consumo é gravado na API (devin, copilot ou bedrock). */
+  tool: Tool;
 }
 
 /** Nível de esforço: quanto mais alto, mais a IA "pensa" e mais consome. */
@@ -45,6 +47,14 @@ export interface ChatMessage {
   usage?: Usage;
   /** Em respostas com erro: o prompt original, para permitir reenviar. */
   prompt?: string;
+  /** Em respostas com sucesso: o resultado da gravação do evento na API. */
+  registro?: RegistroApi;
+}
+
+/** Se o POST /events deu certo, e para qual developer. */
+export interface RegistroApi {
+  status: 'ok' | 'erro';
+  mensagem: string;
 }
 
 export interface ChatRequest {

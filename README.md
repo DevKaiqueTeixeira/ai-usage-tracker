@@ -125,7 +125,24 @@ Depois do `seed.sh`:
 
 ### Chat simulado (extra, não pedido no case) — `/chat`
 
-Tela feita no começo do projeto para montar a base visual. Você escolhe uma IA (GPT, Claude, Devin ou Gemini) e um nível (Baixo, Médio ou Alto), envia um prompt e recebe sucesso (cerca de 70%) ou erro, com o consumo simulado de cada resposta numa fita de gasto. Não fala com a API.
+Uma forma de **gerar eventos pela tela** para testar a API. Você escolhe uma IA (GPT, Claude, Devin ou Gemini) e um nível (Baixo, Médio ou Alto) e envia um prompt. A resposta da IA é simulada: dá certo em cerca de 70% das vezes.
+
+Cada resposta com sucesso vira um **`POST /events` de verdade**:
+
+- **Developer:** o que você digitar no campo "Developer". Se o campo ficar vazio, os envios **revezam** entre `dev-123`, `dev-456` e `dev-789`. A tela mostra para quem vai o próximo envio.
+- **Ferramenta:** a API só aceita as 3 do case, então cada IA é gravada como uma delas:
+
+| IA no chat | Gravada como | Unidade |
+|---|---|---|
+| GPT | `copilot` (o Copilot usa modelos GPT) | requisições |
+| Claude | `bedrock` | tokens |
+| Devin | `devin` | ACUs |
+| Gemini | `bedrock` | tokens |
+
+- Embaixo de cada resposta aparece "Gravado na API para dev-123 como copilot". Se a API recusar ou estiver fora do ar, aparece o motivo, e a resposta continua na conversa.
+- As falhas simuladas da IA **não** são gravadas.
+
+Depois de enviar, abra a tela de **Consumo** com o mesmo developer para ver o evento no resumo.
 
 ---
 
@@ -242,6 +259,7 @@ hello-world/src/app/
 | **Tipos com os nomes do JSON do case** | `Summary`, `UsageEvent` e `ToolSummary` usam `total_cost_usd`, `by_tool`… exatamente como a API responde, sem conversão. |
 | **CSS puro com classes nomeadas** | Nomes em português (`.resumo`, `.tabela`, `.estado-erro`) em vez de classes Tailwind espalhadas no HTML. O Tailwind continua para o reset e as cores (`@theme`). |
 | **Valores em formato brasileiro** | `US$ 1.234,50`, `60.500 tokens`, `22 de dez. de 2026, 11:05`. |
+| **Chat grava eventos reais, com cada IA ligada a uma ferramenta do case** | Era preciso testar o `POST /events` pela tela. Em vez de criar ferramentas novas na API (o case fixa `devin`, `copilot` e `bedrock`), o chat traduz a IA para uma delas. Sem developer digitado, o rodízio entre os 3 devs do seed espalha os dados. |
 | **`.gitattributes` com `*.sh eol=lf`** | No Windows o Git converte quebras de linha para CRLF, e scripts com CRLF quebram dentro dos containers Linux. |
 
 ---
@@ -256,13 +274,14 @@ hello-world/src/app/
 
 ### Frontend
 
-32 testes unitários, todos passando:
+36 testes unitários, todos passando:
 
 - **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados.
 - **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, limite padrão 20 e `developer_id` escapado na URL.
 - **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
 - **`app.spec`:** o topo e o menu com as duas telas.
-- **Chat (extra):** `chat.service.spec`, `resumo-chat.spec` e `pagina-chat.spec`.
+- **`pagina-chat.spec`:** a resposta vira um `POST /events` no formato do case (UUID, timestamp sem milissegundos, GPT gravado como `copilot`); o rodízio `dev-123` → `dev-456` → `dev-789` → `dev-123`; o developer digitado vale para todos os envios; API fora do ar mostra o motivo sem perder a resposta; falha simulada da IA não grava nada.
+- **Chat (extra):** `chat.service.spec` e `resumo-chat.spec`.
 
 ### Validação manual com tudo no Docker
 
@@ -285,6 +304,7 @@ hello-world/src/app/
 11. **Tela de consumo do case.** A tela pedida virou a principal, com 3 componentes, `ConsumoService` com `HttpClient` e, temporariamente, uma API simulada por interceptor. O chat ficou como tela extra em `/chat`.
 12. **Estrutura inicial da API em Go.** Arquitetura hexagonal com domínio, portas, service, controller, DTO, DAO em memória e CORS. O Go foi instalado com `winget install GoLang.Go`.
 13. **DynamoDB, Docker e ligação com o front.** Novo DAO do DynamoDB (a hexagonal permitiu trocar só o `main.go`), a tabela criada pelo LocalStack no startup, Dockerfiles da API e do front, `docker-compose.yml` e `scripts/seed.sh`. O front deixou a API simulada e passou a chamar a API em Go por CORS. Tudo foi validado com `docker compose up`, o seed e a tela no navegador.
+14. **Chat gravando na API.** Para testar o `POST /events` pela tela, cada resposta do chat passou a gravar um evento real, com um campo "Developer" (ou rodízio entre `dev-123`, `dev-456` e `dev-789`). Cada IA foi ligada a uma ferramenta aceita pelo case. No teste no navegador, a caixa de prompt ficou uma vez com o texto antigo depois de enviar: o Angular não redesenha o campo quando o valor do binding continua `''`. Agora o envio também limpa o campo direto.
 
 ---
 
@@ -318,4 +338,4 @@ Melhorias que ficaram de fora:
 - [ ] Responder 413 para corpo grande demais, em vez de "JSON inválido"
 - [ ] Autenticação e limite de requisições. O case não pede; em produção a API ficaria atrás de um gateway com token ou SSO. **O CORS não protege a API**: ele só controla o que o navegador permite; `curl` e scripts chamam normalmente.
 - [ ] Renomear a pasta `hello-world` para `frontend`, como na estrutura sugerida pelo case
-- [ ] Decidir se o chat fica no projeto final. Ele não é pedido, e as IAs dele (GPT, Claude, Gemini) não batem com as ferramentas da API.
+- [ ] Decidir se o chat fica no projeto final. Ele não é pedido, mas hoje serve para gerar eventos pela tela.

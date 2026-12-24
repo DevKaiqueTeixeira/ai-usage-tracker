@@ -55,7 +55,7 @@ function simulateQuantity(unit: UsageUnit, prompt: string, multiplier: number): 
     case 'tokens':
       return Math.round((prompt.length * 4 + 200 + Math.random() * 1200) * multiplier);
     case 'requisições':
-      return 1;
+      return Math.max(1, Math.round((1 + Math.random() * 4) * multiplier));
     case 'ACUs':
       return round((0.3 + Math.random() * 2.2) * multiplier, 1);
   }
