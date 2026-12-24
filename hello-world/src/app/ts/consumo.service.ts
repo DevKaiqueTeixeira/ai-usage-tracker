@@ -4,8 +4,11 @@ import { Observable } from 'rxjs';
 
 import { EventsResponse, Summary } from './tipos';
 
-/** Prefixo das chamadas à API. Em desenvolvimento, o proxy do Angular repassa /api para o Go. */
-export const API_URL = '/api';
+/**
+ * Endereço da API em Go. O navegador chama direto a porta 8080, e a API libera
+ * o Angular (:4200) por CORS. Vale com `ng serve` e com `docker compose up`.
+ */
+export const API_URL = 'http://localhost:8080';
 
 /** Quantos eventos recentes a tela pede (o padrão da API do case). */
 export const LIMITE_EVENTOS = 20;

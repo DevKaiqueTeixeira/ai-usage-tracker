@@ -1,0 +1,50 @@
+# Sobe tudo com um comando: docker compose up --build
+#
+#   localstack  → "AWS de mentira" com o DynamoDB      http://localhost:4566
+#   api         → API em Go                            http://localhost:8080
+#   frontend    → Angular servido pelo nginx           http://localhost:4200
+#
+# Ordem: o LocalStack sobe e cria a tabela; só quando ela existe (healthcheck)
+# a API sobe; o frontend sobe depois da API.
+
+services:
+  localstack:
+    image: localstack/localstack:4.9
+    ports:
+      - "4566:4566"
+    environment:
+      SERVICES: dynamodb
+      DYNAMODB_TABLE: usage_events
+    volumes:
+      # Scripts nesta pasta rodam quando o LocalStack fica pronto: cria a tabela.
+      - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh
+    healthcheck:
+      # Só fica "saudável" quando a tabela já existe.
+      test: ["CMD", "awslocal", "dynamodb", "describe-table", "--table-name", "usage_events"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+      start_period: 5s
+
+  api:
+    build: ./api
+    ports:
+      - "8080:8080"
+    environment:
+      PORT: "8080"
+      DYNAMODB_ENDPOINT: http://localstack:4566
+      DYNAMODB_TABLE: usage_events
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+      CORS_ORIGINS: http://localhost:4200
+    depends_on:
+      localstack:
+        condition: service_healthy
+
+  frontend:
+    build: ./hello-world
+    ports:
+      - "4200:80"
+    depends_on:
+      - api

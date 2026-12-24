@@ -23,7 +23,7 @@ describe('ConsumoService', () => {
 
     service.buscarResumo('dev-123', '2026-12').subscribe((r) => (recebido = r));
 
-    const req = http.expectOne('/api/developers/dev-123/summary?month=2026-12');
+    const req = http.expectOne('http://localhost:8080/developers/dev-123/summary?month=2026-12');
     expect(req.request.method).toBe('GET');
     req.flush(resumo);
     expect(recebido).toEqual(resumo);
@@ -32,12 +32,12 @@ describe('ConsumoService', () => {
   it('busca os eventos recentes com limite 20 por padrão', () => {
     service.buscarEventos('dev-123').subscribe();
 
-    http.expectOne('/api/developers/dev-123/events?limit=20').flush({ items: [] });
+    http.expectOne('http://localhost:8080/developers/dev-123/events?limit=20').flush({ items: [] });
   });
 
   it('escapa caracteres especiais no developer_id', () => {
     service.buscarEventos('dev/1 2', 5).subscribe();
 
-    http.expectOne('/api/developers/dev%2F1%202/events?limit=5').flush({ items: [] });
+    http.expectOne('http://localhost:8080/developers/dev%2F1%202/events?limit=5').flush({ items: [] });
   });
 });

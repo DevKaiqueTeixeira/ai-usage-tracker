@@ -61,7 +61,7 @@ describe('PaginaConsumo', () => {
     expect(tela.querySelector('[aria-busy="true"]')).not.toBeNull();
 
     const req = http.expectOne((r) => r.url.endsWith('/summary'));
-    expect(req.request.url).toBe('/api/developers/dev-123/summary');
+    expect(req.request.url).toBe('http://localhost:8080/developers/dev-123/summary');
     expect(req.request.params.get('month')).toBe(mesAtual());
   });
 
@@ -120,7 +120,7 @@ describe('PaginaConsumo', () => {
     tela.querySelector('form')!.dispatchEvent(new Event('submit'));
 
     const req = http.expectOne((r) => r.url.endsWith('/summary'));
-    expect(req.request.url).toBe('/api/developers/dev-456/summary');
+    expect(req.request.url).toBe('http://localhost:8080/developers/dev-456/summary');
     expect(req.request.params.get('month')).toBe('2026-11');
   });
 });
