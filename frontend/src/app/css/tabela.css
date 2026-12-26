@@ -1,0 +1,30 @@
+/*
+ * Estilos da tela Tabela (html/pagina-tabela.html).
+ * O topo usa as classes comuns de tela; aqui fica o iframe ocupando o resto da altura.
+ */
+
+.tabela-topo {
+  flex-shrink: 0;
+  padding-bottom: 0;
+}
+
+.tabela-topo a {
+  color: var(--color-violeta);
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.tabela-quadro {
+  flex: 1;
+  min-height: 24rem;
+  margin: 1rem 1.25rem 1.25rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 0.75rem;
+  background: var(--color-papel);
+}
+
+@media (min-width: 768px) {
+  .tabela-quadro {
+    margin: 1rem 2rem 2rem;
+  }
+}

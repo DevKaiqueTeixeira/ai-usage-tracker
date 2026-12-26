@@ -1,0 +1,17 @@
+<!--
+  Estrutura do app: barra lateral com o menu e, ao lado, a tela da rota atual.
+  No celular, a barra vira uma faixa no topo.
+  Lógica: ts/app.ts | Estilos: css/app.css
+-->
+<aside class="lateral">
+  <span class="marca"><span class="marca-ponto" aria-hidden="true"></span>AI Usage Tracker</span>
+  <nav class="menu" aria-label="Telas">
+    <a routerLink="/consumo" routerLinkActive="ativo" ariaCurrentWhenActive="page">Consumo</a>
+    <a routerLink="/chat" routerLinkActive="ativo" ariaCurrentWhenActive="page">Chat</a>
+    <a routerLink="/programadores" routerLinkActive="ativo" ariaCurrentWhenActive="page">Cadastrar programadores</a>
+    <a routerLink="/logs" routerLinkActive="ativo" ariaCurrentWhenActive="page">Logs</a>
+    <a routerLink="/tabela" routerLinkActive="ativo" ariaCurrentWhenActive="page">Tabela</a>
+  </nav>
+</aside>
+
+<router-outlet />

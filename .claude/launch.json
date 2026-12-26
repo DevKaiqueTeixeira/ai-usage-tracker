@@ -4,7 +4,7 @@
     {
       "name": "frontend",
       "runtimeExecutable": "npm",
-      "runtimeArgs": ["--prefix", "hello-world", "start", "--", "--port", "4201"],
+      "runtimeArgs": ["--prefix", "frontend", "start", "--", "--port", "4201"],
       "port": 4201,
       "autoPort": false
     }

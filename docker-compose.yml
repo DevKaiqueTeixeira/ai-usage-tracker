@@ -3,6 +3,8 @@
 #   localstack  → "AWS de mentira" com o DynamoDB      http://localhost:4566
 #   api         → API em Go                            http://localhost:8080
 #   frontend    → Angular servido pelo nginx           http://localhost:4200
+#   dynamo-ui   → tela para ver as tabelas do DynamoDB http://localhost:8001
+#                 (extra, não pedido no case; aparece na aba "Tabela" do front)
 #
 # Ordem: o LocalStack sobe e cria as 3 tabelas (usage_events, developers e
 # chat_logs); só quando elas existem (healthcheck) a API sobe; o frontend vem depois.
@@ -48,8 +50,23 @@ services:
         condition: service_healthy
 
   frontend:
-    build: ./hello-world
+    build: ./frontend
     ports:
       - "4200:80"
     depends_on:
       - api
+
+  # Visualizador das tabelas do DynamoDB (dynamodb-admin), ligado no LocalStack.
+  # Só para desenvolvimento: lê e edita tudo, sem login.
+  dynamo-ui:
+    image: aaronshaf/dynamodb-admin:5.1.3
+    ports:
+      - "8001:8001"
+    environment:
+      DYNAMO_ENDPOINT: http://localstack:4566
+      AWS_REGION: us-east-1
+      AWS_ACCESS_KEY_ID: test
+      AWS_SECRET_ACCESS_KEY: test
+    depends_on:
+      localstack:
+        condition: service_healthy

@@ -1,0 +1,18 @@
+<!--
+  Tela Tabela: as tabelas do DynamoDB (usage_events, developers e chat_logs) num iframe.
+  Lógica: ts/pagina-tabela.ts | Estilos: css/tabela.css
+  Quem desenha a tabela é o dynamodb-admin (container dynamo-ui), não o Angular.
+-->
+<div class="coluna coluna-larga tela tabela-topo">
+  <h1 class="tela-titulo">Tabelas do DynamoDB</h1>
+  <p class="tela-texto">
+    O que está gravado no LocalStack, visto pelo dynamodb-admin. Clique numa tabela para ver os itens.
+    <a [href]="endereco" target="_blank" rel="noopener">Abrir em outra aba</a>
+  </p>
+  <p class="dica">
+    Se aparecer erro de conexão, o container não está no ar: rode <code>docker compose up -d</code>.
+    Cuidado: por aqui também dá para editar e apagar itens.
+  </p>
+</div>
+
+<iframe class="tabela-quadro" [src]="enderecoSeguro" title="Tabelas do DynamoDB (dynamodb-admin)"></iframe>

@@ -2,13 +2,14 @@
 
 Case técnico para a vaga de Engenharia JR (Squad AI Coding Tools). O sistema registra eventos de consumo de ferramentas de IA (Devin, Copilot, Bedrock) e mostra quanto cada pessoa desenvolvedora está gastando.
 
-São três partes, que sobem juntas com `docker compose up`:
+São três partes (mais um visualizador do banco), que sobem juntas com `docker compose up`:
 
 | Parte | Tecnologia | Endereço |
 |---|---|---|
 | Banco | DynamoDB rodando no **LocalStack** | http://localhost:4566 |
 | API | Go, arquitetura hexagonal | http://localhost:8080 |
 | Frontend | Angular 20, servido pelo nginx | http://localhost:4200 |
+| Visualizador do banco (extra) | dynamodb-admin, ligado no LocalStack | http://localhost:8001 |
 
 > **O que é o LocalStack:** um "AWS de mentira" que roda num container Docker. Ele responde às mesmas chamadas que a AWS de verdade, então a API fala com o DynamoDB dele exatamente como falaria com a Amazon, sem conta, sem custo e sem internet. Só o endereço muda (`http://localstack:4566`).
 
@@ -48,7 +49,7 @@ docker compose up -d localstack
 cd api && DYNAMODB_ENDPOINT=http://localhost:4566 go run ./cmd/api
 
 # Frontend
-cd hello-world && npm install && npm start
+cd frontend && npm install && npm start
 ```
 
 ### Testes
@@ -56,7 +57,7 @@ cd hello-world && npm install && npm start
 ```bash
 cd api && go test ./...                                                  # unitários
 cd api && DYNAMODB_ENDPOINT=http://localhost:4566 go test ./internal/adapters/dynamo/   # integração com o LocalStack
-cd hello-world && npm test -- --watch=false --browsers=ChromeHeadless   # frontend (precisa do Chrome)
+cd frontend && npm test -- --watch=false --browsers=ChromeHeadless   # frontend (precisa do Chrome)
 ```
 
 ### Variáveis de ambiente da API
@@ -136,7 +137,7 @@ O log guarda também o **nome** do programador no momento do envio, para continu
 
 ### Consumo (pedida no case) — `/consumo`
 
-- Campo **Developer ID** e seletor de **Mês** (começa em `dev-123` e no mês atual).
+- **Developer ID** num select com os programadores cadastrados (vem do `GET /developers`, mostrando "Nome (id)"), e seletor de **Mês**. Começa em `dev-123` e no mês atual. Se a lista não carregar (API fora ou ninguém cadastrado), o select vira um campo de texto, para a tela continuar funcionando.
 - **Cards de resumo:** custo total (o destaque da tela), total de eventos e última atividade.
 - **Por ferramenta:** tabela com eventos, consumo na unidade de cada ferramenta (Devin em ACUs, Copilot em requisições, Bedrock em tokens), custo e a parte de cada uma no custo do mês.
 - **Eventos recentes:** os 20 últimos, do mais recente para o mais antigo.
@@ -152,7 +153,7 @@ Depois do `seed.sh`:
 | `dev-123` | Eventos em novembro e dezembro de 2026, nas 3 ferramentas (dezembro: US$ 62,55) |
 | `dev-456` | Eventos em novembro e dezembro de 2026 (dezembro: US$ 29,12) |
 | `dev-789` | Só em novembro: dezembro mostra o estado vazio, com os eventos recentes |
-| qualquer outro | A API responde 404, e a tela mostra o estado vazio |
+| `dev-012` (Mariana) ou um ID sem eventos | A API responde 404, e a tela mostra o estado vazio |
 
 ### Chat simulado (extra, não pedido no case) — `/chat`
 
@@ -197,6 +198,12 @@ Tudo o que foi enviado no Chat, do mais recente para o mais antigo: quando, quem
 
 Estes são logs **de negócio**, guardados no banco. Os logs que o case pede (estruturados, em JSON, de cada requisição) são outra coisa: a API já escreve no terminal uma linha JSON por requisição, e o `POST /logs` também gera uma (sem o prompt).
 
+### Tabela (extra) — `/tabela`
+
+As tabelas do DynamoDB (`usage_events`, `developers` e `chat_logs`) dentro de um **iframe**, para ver o que está gravado sem usar a linha de comando. Quem desenha a tabela é o [dynamodb-admin](https://github.com/aaronshaf/dynamodb-admin), que roda no container `dynamo-ui` (porta 8001) apontando para o LocalStack. Também dá para abrir direto em http://localhost:8001.
+
+Ele é uma ferramenta de desenvolvimento: lê e **edita ou apaga** qualquer item, sem login. Por isso só existe no `docker-compose.yml`, nunca iria para produção.
+
 ---
 
 ## Estrutura do projeto
@@ -204,7 +211,7 @@ Estes são logs **de negócio**, guardados no banco. Os logs que o case pede (es
 ```
 /
 ├── api/                      # API em Go (detalhes abaixo) + Dockerfile
-├── hello-world/              # Frontend Angular + Dockerfile + nginx.conf
+├── frontend/              # Frontend Angular + Dockerfile + nginx.conf
 ├── infra/localstack/
 │   └── init-aws.sh           # cria as 3 tabelas e o cadastro inicial (a "migration")
 ├── requisicoes/              # uma chamada por arquivo (.http), separadas por recurso
@@ -283,10 +290,10 @@ Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cad
 
 ### Frontend (3 pastas)
 
-Tudo fica em **3 pastas**, uma por tipo de arquivo. Cada componente tem o mesmo nome nas 3: `html/cards-resumo.html` + `ts/cards-resumo.ts`, com os estilos em `css/consumo.css`.
+Tudo fica em **3 pastas**, uma por tipo de arquivo. Dentro de `ts/`, as URLs da API ficam em `endpoints/` e as chamadas HTTP em `services/`. Cada componente tem o mesmo nome nas 3: `html/cards-resumo.html` + `ts/cards-resumo.ts`, com os estilos em `css/consumo.css`.
 
 ```
-hello-world/src/app/
+frontend/src/app/
 ├── html/
 │   ├── app.html                 # barra lateral com o menu + a tela da rota
 │   ├── pagina-consumo.html      # tela de consumo: filtros e os 4 estados
@@ -309,13 +316,24 @@ hello-world/src/app/
     ├── cards-resumo.ts          # componente: recebe o resumo
     ├── tabela-ferramentas.ts    # componente: recebe o resumo e monta as linhas
     ├── lista-eventos.ts         # componente: recebe os eventos
-    ├── consumo.service.ts       # chamadas HTTP à API em Go
+    ├── endpoints/               # URLs da API: uma função por requisição
+    │   ├── api.ts               # endereço da API (http://localhost:8080)
+    │   ├── eventos.ts           # registrarEvento, resumoDoMes, eventosRecentes
+    │   ├── programadores.ts     # listar, cadastrar, editar e excluir programador
+    │   └── logs.ts              # registrarLog, listarLogs
+    ├── services/                # fazem as chamadas HTTP usando os endpoints
+    │   ├── consumo.service.ts   # eventos do case
+    │   ├── programadores.service.ts
+    │   ├── logs.service.ts
+    │   ├── chat.service.ts      # respostas simuladas da IA (não chama a API)
+    │   ├── erros-api.ts         # erro HTTP → frase para a tela
+    │   └── *.spec.ts
     ├── formatacao.ts            # US$, quantidades, datas e meses em pt-BR
     ├── tipos.ts                 # tipos do case (Summary, UsageEvent…) e do chat
     ├── dados.ts                 # nomes e unidades das ferramentas; IAs do chat
-    ├── pagina-chat.ts, chat.service.ts, resumo-chat.ts   # chat (extra)
-    ├── pagina-programadores.ts, programadores.service.ts # CRUD de programadores (extra)
-    ├── pagina-logs.ts, logs.service.ts                    # logs do chat (extra)
+    ├── pagina-chat.ts, resumo-chat.ts   # chat (extra)
+    ├── pagina-programadores.ts          # CRUD de programadores (extra)
+    ├── pagina-logs.ts                   # logs do chat (extra)
     └── *.spec.ts                # testes, ao lado do código que testam
 ```
 
@@ -369,12 +387,13 @@ hello-world/src/app/
 
 ### Frontend
 
-45 testes unitários, todos passando:
+49 testes unitários, todos passando:
 
-- **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados.
+- **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar.
 - **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, limite padrão 20 e `developer_id` escapado na URL.
 - **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
-- **`app.spec`:** o topo e o menu com as duas telas.
+- **`app.spec`:** a barra lateral com as 5 telas.
+- **`pagina-tabela.spec`:** o iframe e o link apontam para o dynamodb-admin.
 - **`pagina-chat.spec`:** o select lista os programadores e começa pelo primeiro; sem ninguém cadastrado, não deixa enviar; a resposta vira um `POST /events` no formato do case e um `POST /logs` com o mesmo `event_id`, para o programador escolhido; falha da IA grava só o log, com custo zero; API fora do ar ou log não salvo aparecem na mensagem.
 - **`pagina-programadores.spec`:** lista, estado vazio e de erro; cadastrar com `POST` (e a pessoa entra em ordem alfabética); erros da API em português; editar com `PUT` só o nome, com o ID travado; excluir com `DELETE` só depois de confirmar.
 - **`pagina-logs.spec`:** mostra prompt, resultado, consumo e custo de cada mensagem e os totais; filtra por programador (`developer_id` na URL); estados vazio e de erro.
@@ -404,6 +423,8 @@ hello-world/src/app/
 14. **Chat gravando na API.** Para testar o `POST /events` pela tela, cada resposta do chat passou a gravar um evento real, com um campo "Developer" (ou rodízio entre `dev-123`, `dev-456` e `dev-789`). Cada IA foi ligada a uma ferramenta aceita pelo case. No teste no navegador, a caixa de prompt ficou uma vez com o texto antigo depois de enviar: o Angular não redesenha o campo quando o valor do binding continua `''`. Agora o envio também limpa o campo direto.
 
 15. **Programadores, logs do chat e barra lateral.** O banco foi limpo e entrou um cadastro de programadores (CRUD em `/developers`, tabela `developers`) com Kaique de Lima, Evellyn Cristina, Juliano Lanzi e Mariana Elisa. O chat trocou o campo de texto e o rodízio por um select com essas pessoas, e cada envio passou a gravar também um log (`/logs`, tabela `chat_logs`) com o prompt, a IA, o resultado e o custo. Entraram as telas **Cadastrar programadores** e **Logs**, o menu virou uma barra lateral e a pasta `requisicoes/` ganhou uma chamada pronta por endpoint. No backend, cada recurso ganhou o seu par controller + DTO, a tradução de erros foi centralizada e o corpo grande demais passou a responder 413. A relação pedida como "1 para 1" é, na prática, **1 para N**: uma pessoa tem vários chats, e cada chat é de uma pessoa só.
+16. **Pasta `frontend`, endpoints e services.** A pasta `hello-world` (nome do projeto de teste do começo) virou `frontend`, como na estrutura sugerida pelo case. Dentro de `ts/`, as URLs da API foram para `endpoints/` (uma função por requisição) e as chamadas HTTP para `services/`. As telas e os testes não mudaram de comportamento.
+17. **Select no Consumo e aba Tabela.** O Developer ID do Consumo virou um select alimentado pelo `GET /developers`. Entrou a aba **Tabela**, com um iframe do dynamodb-admin (um quarto container no compose) para ver as tabelas do DynamoDB pela tela.
 ---
 
 ## Como usei IA
@@ -434,7 +455,6 @@ Melhorias que ficaram de fora:
 - [ ] Limitar o tamanho de `developer_id` e `event_id` (hoje só o corpo é limitado a 1 MB)
 - [ ] Completar os timeouts do servidor HTTP e fazer o desligamento gracioso (terminar as requisições antes de sair)
 - [ ] Autenticação e limite de requisições. O case não pede; em produção a API ficaria atrás de um gateway com token ou SSO. **O CORS não protege a API**: ele só controla o que o navegador permite; `curl` e scripts chamam normalmente.
-- [ ] Renomear a pasta `hello-world` para `frontend`, como na estrutura sugerida pelo case
 - [ ] Decidir se o chat, o cadastro de programadores e os logs ficam no projeto final. Nenhum deles é pedido pelo case; hoje servem para gerar e acompanhar eventos pela tela.
 
 Feito além do case:
