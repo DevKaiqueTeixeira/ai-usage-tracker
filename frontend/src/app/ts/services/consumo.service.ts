@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable } from 'rxjs';
 
 import { eventosRecentes, registrarEvento, resumoDoMes } from '../endpoints/eventos';
-import { EventsResponse, Summary, UsageEvent } from '../tipos';
+import { EventsResponse, Summary, UsageEvent } from '../types';
 
 /**
  * Quantos eventos a tela pede por página. A API usa 20 quando não recebe limit (o padrão do case);

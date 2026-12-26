@@ -5,7 +5,7 @@ import { provideRouter } from '@angular/router';
 
 import { API_URL } from './endpoints/api';
 import { PaginaChat } from './pagina-chat';
-import { NovoRegistroLog, Programador, UsageEvent } from './tipos';
+import { NovoRegistroLog, Programador, UsageEvent } from './types';
 
 const PROGRAMADORES: Programador[] = [
   { developer_id: 'dev-456', name: 'Evellyn Cristina' },

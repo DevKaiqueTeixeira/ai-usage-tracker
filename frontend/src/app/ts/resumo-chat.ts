@@ -1,6 +1,6 @@
 // Gasto da conversa do chat. Função pura, sem depender do Angular.
 
-import { ChatMessage } from './tipos';
+import { ChatMessage } from './types';
 
 /** Uma resposta que gerou gasto, na ordem em que aconteceu. */
 export interface TrechoGasto {

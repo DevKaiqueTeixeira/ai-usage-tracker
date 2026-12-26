@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { API_URL } from './endpoints/api';
 import { PaginaProgramadores } from './pagina-programadores';
-import { Programador } from './tipos';
+import { Programador } from './types';
 
 const URL = `${API_URL}/developers`;
 

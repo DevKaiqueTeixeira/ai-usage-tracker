@@ -23,7 +23,7 @@ import { TrechoGasto, resumirConsumo } from './resumo-chat';
 import { AI_PROVIDERS, EFFORT_LEVELS, findLevel, findProvider } from './dados';
 import { LogsService } from './services/logs.service';
 import { ProgramadoresService } from './services/programadores.service';
-import { AiProvider, ChatMessage, EffortLevelId, NovoRegistroLog, Programador, RegistroApi, Usage } from './tipos';
+import { AiProvider, ChatMessage, EffortLevelId, NovoRegistroLog, Programador, RegistroApi, Usage } from './types';
 
 const SUGESTOES = [
   'Explique o que é um signal no Angular',

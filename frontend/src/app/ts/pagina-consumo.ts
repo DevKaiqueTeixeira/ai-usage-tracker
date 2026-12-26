@@ -9,7 +9,7 @@ import { ProgramadoresService } from './services/programadores.service';
 import { formatarMes, mesAtual } from './formatacao';
 import { ListaEventos } from './lista-eventos';
 import { TabelaFerramentas } from './tabela-ferramentas';
-import { Programador, Summary, UsageEvent } from './tipos';
+import { Programador, Summary, UsageEvent } from './types';
 
 /** Os estados que o case pede que a tela trate. */
 export type EstadoTela = 'carregando' | 'erro' | 'vazio' | 'pronto';

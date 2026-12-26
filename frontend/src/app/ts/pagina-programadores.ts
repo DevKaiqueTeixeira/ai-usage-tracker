@@ -5,7 +5,7 @@ import { Observable, finalize } from 'rxjs';
 
 import { descreverErroApi } from './services/erros-api';
 import { ProgramadoresService } from './services/programadores.service';
-import { Programador } from './tipos';
+import { Programador } from './types';
 
 /** Nome de cada campo da API, para as mensagens de erro em português. */
 const NOME_DO_CAMPO: Record<string, string> = { developer_id: 'ID', name: 'Nome' };

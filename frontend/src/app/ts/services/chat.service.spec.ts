@@ -1,7 +1,7 @@
 import { TestBed, fakeAsync, tick } from '@angular/core/testing';
 
 import { ChatService } from './chat.service';
-import { ChatReply, ChatRequest } from '../tipos';
+import { ChatReply, ChatRequest } from '../types';
 
 describe('ChatService', () => {
   const request: ChatRequest = { prompt: 'Olá', providerId: 'claude', level: 'medio' };

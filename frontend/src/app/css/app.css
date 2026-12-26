@@ -17,7 +17,8 @@ app-pagina-consumo,
 app-pagina-chat,
 app-pagina-programadores,
 app-pagina-logs,
-app-pagina-tabela {
+app-pagina-tabela,
+app-pagina-documentacao {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -54,7 +55,8 @@ app-pagina-logs {
   app-pagina-chat,
   app-pagina-programadores,
   app-pagina-logs,
-  app-pagina-tabela {
+  app-pagina-tabela,
+  app-pagina-documentacao {
     margin: 0.5rem 0.5rem 0.5rem 0;
     border-radius: 1rem;
   }

@@ -1,6 +1,7 @@
 /*
- * Estilos da tela Tabela (html/pagina-tabela.html).
- * O topo usa as classes comuns de tela; aqui fica o iframe ocupando o resto da altura.
+ * Estilos das telas com iframe: Tabela (html/pagina-tabela.html) e Documentação
+ * (html/pagina-documentacao.html). O topo usa as classes comuns de tela; aqui fica o iframe
+ * ocupando o resto da altura.
  */
 
 .tabela-topo {

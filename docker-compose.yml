@@ -5,8 +5,10 @@
 #   frontend    → Angular servido pelo nginx           http://localhost:4200
 #   seed        → grava os dados de exemplo pela API e termina (roda o scripts/seed.sh)
 #   dynamo-ui   → tela para ver as tabelas do DynamoDB http://localhost:8001
-#   swagger     → documentação da API (api/openapi.yaml) http://localhost:8002
 #                 (extra, não pedido no case; aparece na aba "Tabela" do front)
+#
+# A documentação da API (Swagger) não tem container: ela é a aba "Documentação da API"
+# do frontend, que lê o openapi.yaml servido pela própria API (GET /openapi.yaml).
 #
 # Ordem: o LocalStack sobe e cria as 4 tabelas (usage_events, event_ids, developers e
 # chat_logs); só quando elas existem (healthcheck) a API sobe; o frontend vem depois.
@@ -47,8 +49,7 @@ services:
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
-      # O Swagger (:8002) também chama a API pelo navegador, no "Try it out".
-      CORS_ORIGINS: http://localhost:4200,http://localhost:8002
+      CORS_ORIGINS: http://localhost:4200
     depends_on:
       localstack:
         condition: service_healthy
@@ -87,13 +88,3 @@ services:
     depends_on:
       localstack:
         condition: service_healthy
-
-  # Documentação da API: mostra o api/openapi.yaml no Swagger UI, com "Try it out".
-  swagger:
-    image: swaggerapi/swagger-ui:v5.18.2
-    ports:
-      - "8002:8080"
-    environment:
-      SWAGGER_JSON: /docs/openapi.yaml
-    volumes:
-      - ./api/openapi.yaml:/docs/openapi.yaml:ro

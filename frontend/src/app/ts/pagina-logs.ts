@@ -8,7 +8,7 @@ import { findLevel } from './dados';
 import { formatarDataHora, formatarDolar, formatarQuantidade } from './formatacao';
 import { LIMITE_LOGS, LogsService } from './services/logs.service';
 import { ProgramadoresService } from './services/programadores.service';
-import { Programador, RegistroLog } from './tipos';
+import { Programador, RegistroLog } from './types';
 
 /**
  * Tela de Logs: tudo o que foi enviado no chat, com quem enviou, a IA, o que foi

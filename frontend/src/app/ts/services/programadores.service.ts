@@ -8,7 +8,7 @@ import {
   excluirProgramador,
   listarProgramadores,
 } from '../endpoints/programadores';
-import { Programador } from '../tipos';
+import { Programador } from '../types';
 
 /** CRUD de programadores. As URLs ficam em endpoints/programadores.ts. */
 @Injectable({ providedIn: 'root' })

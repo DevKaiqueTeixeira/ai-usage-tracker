@@ -1,5 +1,5 @@
 import { resumirConsumo } from './resumo-chat';
-import { ChatMessage } from './tipos';
+import { ChatMessage } from './types';
 
 function mensagem(parcial: Partial<ChatMessage>): ChatMessage {
   return {

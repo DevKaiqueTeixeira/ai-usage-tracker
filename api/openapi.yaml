@@ -12,7 +12,8 @@ info:
       Chat e Logs.
 
     Erros de validação sempre voltam juntos, no formato `{"errors": [{"field", "message"}]}`.
-    Visualize em http://localhost:8002 (Swagger UI do docker compose).
+    Visualize na aba Documentação do frontend (http://localhost:4200/documentacao).
+    A própria API serve este arquivo em `GET /openapi.yaml`.
 servers:
   - url: http://localhost:8080
     description: docker compose up

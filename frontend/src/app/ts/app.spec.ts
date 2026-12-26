@@ -18,6 +18,7 @@ describe('App (estrutura)', () => {
       ['Cadastrar programadores', '/programadores'],
       ['Logs', '/logs'],
       ['Tabela', '/tabela'],
+      ['Documentação da API', '/documentacao'],
     ]);
   });
 });

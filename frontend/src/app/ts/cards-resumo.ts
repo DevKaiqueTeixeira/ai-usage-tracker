@@ -1,7 +1,7 @@
 import { Component, input } from '@angular/core';
 
 import { formatarDataHora, formatarDolar } from './formatacao';
-import { Summary } from './tipos';
+import { Summary } from './types';
 
 /** Cards de resumo do mês: custo total, total de eventos e última atividade. */
 @Component({

@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { mesAtual } from './formatacao';
 import { PaginaConsumo } from './pagina-consumo';
-import { EventsResponse, Summary } from './tipos';
+import { EventsResponse, Summary } from './types';
 
 const RESUMO: Summary = {
   developer_id: 'dev-123',

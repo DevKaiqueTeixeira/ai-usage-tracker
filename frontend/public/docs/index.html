@@ -1,0 +1,22 @@
+<!doctype html>
+<!--
+  Documentação da API (Swagger UI), aberta num iframe pela aba Documentação do Angular.
+  Os arquivos do Swagger UI vêm do pacote swagger-ui-dist (copiados para docs/swagger/ no build,
+  veja "assets" no angular.json), então a página funciona sem internet.
+-->
+<html lang="pt-BR">
+  <head>
+    <meta charset="utf-8" />
+    <title>Documentação da API</title>
+    <link rel="stylesheet" href="swagger/swagger-ui.css" />
+    <style>
+      body { margin: 0; }
+      .swagger-ui .information-container { padding-top: 0.5rem; }
+    </style>
+  </head>
+  <body>
+    <div id="swagger"></div>
+    <script src="swagger/swagger-ui-bundle.js"></script>
+    <script src="docs.js"></script>
+  </body>
+</html>

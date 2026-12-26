@@ -2,7 +2,7 @@ import { Component, computed, input } from '@angular/core';
 
 import { FERRAMENTAS } from './dados';
 import { formatarDolar, formatarQuantidade } from './formatacao';
-import { Summary, Tool, ToolSummary } from './tipos';
+import { Summary, Tool, ToolSummary } from './types';
 
 export interface LinhaFerramenta extends ToolSummary {
   tool: Tool;

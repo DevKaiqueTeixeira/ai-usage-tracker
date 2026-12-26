@@ -12,7 +12,7 @@ São três partes (mais duas ferramentas de apoio), que sobem juntas com `docker
 | API | Go, arquitetura hexagonal | http://localhost:8080 |
 | Frontend | Angular 20, servido pelo nginx | http://localhost:4200 |
 | Visualizador do banco (extra) | dynamodb-admin, ligado no LocalStack | http://localhost:8001 |
-| Documentação da API | Swagger UI lendo o [`api/openapi.yaml`](api/openapi.yaml) | http://localhost:8002 |
+| Documentação da API | Swagger UI na aba **Documentação da API** do frontend, lendo o [`api/openapi.yaml`](api/openapi.yaml) | http://localhost:4200/documentacao |
 
 > **O que é o LocalStack:** um "AWS de mentira" que roda num container Docker. Ele responde às mesmas chamadas que a AWS de verdade, então a API fala com o DynamoDB dele exatamente como falaria com a Amazon, sem conta, sem custo e sem internet. Só o endereço muda (`http://localstack:4566`).
 
@@ -40,7 +40,7 @@ O seed também pode rodar à mão, com a API no ar: `./scripts/seed.sh` (no Wind
 
 **Atalhos:** o [`Makefile`](Makefile) tem `make up`, `make down`, `make reset`, `make logs`, `make test` e outros (`make` mostra a lista). No Windows, o `make` vem com o Git Bash ou com `winget install ezwinports.make`.
 
-As portas 4200, 4566, 8001, 8002 e 8080 precisam estar livres.
+As portas 4200, 4566, 8001 e 8080 precisam estar livres.
 
 ### Ordem de subida
 
@@ -219,6 +219,13 @@ As tabelas do DynamoDB (`usage_events`, `developers` e `chat_logs`) dentro de um
 
 Ele é uma ferramenta de desenvolvimento: lê e **edita ou apaga** qualquer item, sem login. Por isso só existe no `docker-compose.yml`, nunca iria para produção.
 
+### Documentação da API — `/documentacao`
+
+O **Swagger UI** com todos os endpoints, exemplos e o botão **Try it out**, que chama a API de verdade. Não usa porta nem container próprio:
+
+- A **API** guarda o [`api/openapi.yaml`](api/openapi.yaml) dentro do binário (`go:embed`) e o serve em `GET /openapi.yaml`.
+- O **frontend** traz o Swagger UI como pacote (`swagger-ui-dist`, sem internet) numa página própria, [`public/docs/index.html`](frontend/public/docs/index.html), mostrada num iframe. O iframe isola o CSS do Swagger do CSS do app.
+
 ---
 
 ## Estrutura do projeto
@@ -228,7 +235,7 @@ Ele é uma ferramenta de desenvolvimento: lê e **edita ou apaga** qualquer item
 ├── .github/workflows/
 │   └── ci.yml                # CI: testes da API e do front, e integração com o compose
 ├── api/                      # API em Go (detalhes abaixo) + Dockerfile
-│   └── openapi.yaml          # documentação da API (aberta no Swagger, :8002)
+│   └── openapi.yaml          # documentação da API (servida em GET /openapi.yaml)
 ├── frontend/                 # Frontend Angular + Dockerfile + nginx.conf
 ├── infra/localstack/
 │   └── init-aws.sh           # cria as 4 tabelas e o cadastro inicial (a "migration")
@@ -305,7 +312,7 @@ O caminho de um `POST /events`:
 | `POST /logs` | 201 gravado; 400 com a lista de erros (inclusive "developer_id não está cadastrado"). `timestamp` é opcional (sem ele, vale a hora atual) |
 | `GET /logs?developer_id=&limit=50` | 200 do mais recente para o mais antigo; sem `developer_id`, de todo mundo; 400 se `limit` não for de 1 a 200 |
 
-Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cada endpoint à mão, use os arquivos da pasta [`requisicoes/`](requisicoes/README.md) ou o **Swagger** em http://localhost:8002, que lê o [`api/openapi.yaml`](api/openapi.yaml) e tem o botão "Try it out".
+Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cada endpoint à mão, use os arquivos da pasta [`requisicoes/`](requisicoes/README.md) ou a aba **Documentação da API** do frontend (Swagger UI), que lê o [`api/openapi.yaml`](api/openapi.yaml) e tem o botão "Try it out".
 
 ### Frontend (3 pastas)
 
@@ -347,12 +354,18 @@ frontend/src/app/
     │   ├── chat.service.ts      # respostas simuladas da IA (não chama a API)
     │   ├── erros-api.ts         # erro HTTP → frase para a tela
     │   └── *.spec.ts
+    ├── types/                   # a tipagem do app, um arquivo por assunto
+    │   ├── eventos.ts           # Tool, UsageEvent, Summary, EventsResponse (formato da API do case)
+    │   ├── programadores.ts     # Programador
+    │   ├── logs.ts              # RegistroLog, NovoRegistroLog
+    │   ├── chat.ts              # AiProvider, EffortLevel, ChatMessage… (tela de chat)
+    │   └── index.ts             # junta tudo: import { Summary } from './types'
     ├── formatacao.ts            # US$, quantidades, datas e meses em pt-BR
-    ├── tipos.ts                 # tipos do case (Summary, UsageEvent…) e do chat
     ├── dados.ts                 # nomes e unidades das ferramentas; IAs do chat
     ├── pagina-chat.ts, resumo-chat.ts   # chat (extra)
     ├── pagina-programadores.ts          # CRUD de programadores (extra)
     ├── pagina-logs.ts                   # logs do chat (extra)
+    ├── pagina-tabela.ts, pagina-documentacao.ts   # iframes: DynamoDB e Swagger
     └── *.spec.ts                # testes, ao lado do código que testam
 ```
 
@@ -362,7 +375,7 @@ frontend/src/app/
 
 | Decisão | Por quê |
 |---|---|
-| **CORS na API (em vez de proxy no Angular)** | O navegador chama a API direto em `http://localhost:8080`, e a API libera só as origens de `CORS_ORIGINS` (o Angular em `:4200` e, no Docker, também o Swagger em `:8002`, para o "Try it out"). Funciona igual com `ng serve` e com Docker. Com o nginx servindo arquivos estáticos, um proxy exigiria mais configuração. |
+| **CORS na API (em vez de proxy no Angular)** | O navegador chama a API direto em `http://localhost:8080`, e a API libera só as origens de `CORS_ORIGINS` (o Angular em `:4200`; o Swagger fica dentro dele, então o "Try it out" também passa). Funciona igual com `ng serve` e com Docker. Com o nginx servindo arquivos estáticos, um proxy exigiria mais configuração. |
 | **API em arquitetura hexagonal** | O núcleo não depende de HTTP nem de banco. Trocar o DAO em memória pelo do DynamoDB mudou só o `main.go`, e os testes do service rodam sem banco. |
 | **Chaves `developer_id` + `timestamp#event_id`** | Atende as 3 consultas do case com `Query`, sem `Scan` e sem índice extra. Veja [Modelagem no DynamoDB](#modelagem-no-dynamodb). |
 | **Tabela criada pelo LocalStack, não pela API** | O script `init-aws.sh` roda quando o LocalStack fica pronto, e o healthcheck segura a API até a tabela existir. A API não precisa de permissão para criar tabelas, como seria em produção. |
@@ -406,16 +419,18 @@ frontend/src/app/
 - **`service/programador_service_test.go`:** espaços sobrando no nome são limpos; ID e nome inválidos devolvem os dois erros de uma vez; ID repetido dá conflito; editar ou excluir quem não existe dá 404; lista em ordem alfabética.
 - **`service/log_service_test.go`:** o log guarda o nome do programador e o horário da API; aceita `timestamp` do passado e recusa futuro ou fora do formato; programador não cadastrado é recusado; um log com 7 problemas devolve os 7; falha da IA é aceita sem consumo; ordem, filtro por programador e limite.
 - **`web/programador_log_controller_test.go`:** o CRUD inteiro em sequência (201, 409, 200, 404, 204), cadastro vazio com os dois erros, `POST` e `GET /logs`, log vazio com os 5 obrigatórios, **413** para corpo acima de 1 MB e CORS liberando `PUT` e `DELETE`.
+- **`web/documentacao_test.go`:** `GET /openapi.yaml` responde 200, como YAML, com os endpoints do case.
 - **`dynamo/*_dao_test.go` (integração):** gravam no LocalStack. Eventos: ordem dos recentes, as duas páginas com `ExclusiveStartKey`, filtro por mês (um evento de 30/11 às 23:59 fica fora de dezembro), `Ping` e a **transação que barra o duplicado**. Programadores: o CRUD com as condições do DynamoDB (repetido e inexistente). Logs: três envios no mesmo segundo saem na ordem certa dos milissegundos. Só rodam com `DYNAMODB_ENDPOINT` definido.
 
 ### Frontend
 
-52 testes unitários, todos passando:
+53 testes unitários, todos passando:
 
 - **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar; **Carregar mais** aparece só com `next_token`, junta a próxima página e some na última.
 - **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, 5 eventos por página, `next_token` na URL e `developer_id` escapado.
 - **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
-- **`app.spec`:** a barra lateral com as 5 telas.
+- **`app.spec`:** a barra lateral com as 6 telas.
+- **`pagina-documentacao.spec`:** o iframe abre o Swagger do próprio frontend e o link aponta para o `openapi.yaml` da API.
 - **`pagina-tabela.spec`:** o iframe e o link apontam para o dynamodb-admin.
 - **`pagina-chat.spec`:** o select lista os programadores e começa pelo primeiro; sem ninguém cadastrado, não deixa enviar; a resposta vira um `POST /events` no formato do case e um `POST /logs` com o mesmo `event_id`, para o programador escolhido; falha da IA grava só o log, com custo zero; API fora do ar ou log não salvo aparecem na mensagem.
 - **`pagina-programadores.spec`:** lista, estado vazio e de erro; cadastrar com `POST` (e a pessoa entra em ordem alfabética); erros da API em português; editar com `PUT` só o nome, com o ID travado; excluir com `DELETE` só depois de confirmar.
@@ -457,6 +472,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 16. **Pasta `frontend`, endpoints e services.** A pasta `hello-world` (nome do projeto de teste do começo) virou `frontend`, como na estrutura sugerida pelo case. Dentro de `ts/`, as URLs da API foram para `endpoints/` (uma função por requisição) e as chamadas HTTP para `services/`. As telas e os testes não mudaram de comportamento.
 17. **Select no Consumo e aba Tabela.** O Developer ID do Consumo virou um select alimentado pelo `GET /developers`. Entrou a aba **Tabela**, com um iframe do dynamodb-admin (um quarto container no compose) para ver as tabelas do DynamoDB pela tela.
 18. **Diferenciais e dados de exemplo automáticos.** Entraram todos os diferenciais que faltavam: 409 para evento duplicado (tabela `event_ids` e transação), paginação com `next_token` e "Carregar mais", graceful shutdown com timeouts, OpenAPI com Swagger, Makefile e CI no GitHub Actions. O seed virou um serviço do compose e passou a gravar também os logs, então o projeto já sobe com dados. Testado do zero: `docker compose down`, `up --build`, as telas no navegador, os testes de integração contra o LocalStack e a API desligando em 0,7 s no `stop`.
+19. **Documentação na barra lateral e pasta `types`.** O Swagger saiu do container próprio (porta 8002) e virou a aba Documentação da API: a API serve o `openapi.yaml` e o front traz o Swagger UI. Os tipos saíram de um arquivo único (`tipos.ts`) para a pasta `ts/types/`, um arquivo por assunto.
 ---
 
 ## Como usei IA
@@ -501,6 +517,6 @@ Diferenciais do case (todos feitos):
 - [x] **Graceful shutdown** da API, mais timeouts de leitura, escrita e conexão parada
 - [x] **Dockerfile multi-stage** com imagem final pequena (`distroless`, só o binário)
 - [x] **Pipeline de CI** no GitHub Actions
-- [x] **Documentação da API** em OpenAPI ([`api/openapi.yaml`](api/openapi.yaml)), com Swagger UI em http://localhost:8002
+- [x] **Documentação da API** em OpenAPI ([`api/openapi.yaml`](api/openapi.yaml)), com Swagger UI na aba Documentação da API do frontend
 - [x] **Makefile** com comandos úteis
 - [x] **Testes de integração** com o LocalStack

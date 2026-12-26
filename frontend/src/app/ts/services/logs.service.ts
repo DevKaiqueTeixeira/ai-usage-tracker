@@ -3,7 +3,7 @@ import { Injectable, inject } from '@angular/core';
 import { Observable, map } from 'rxjs';
 
 import { listarLogs, registrarLog } from '../endpoints/logs';
-import { NovoRegistroLog, RegistroLog } from '../tipos';
+import { NovoRegistroLog, RegistroLog } from '../types';
 
 /** Quantas mensagens a tela de Logs pede (a API aceita até 200). */
 export const LIMITE_LOGS = 100;

@@ -2,6 +2,7 @@ import { Routes } from '@angular/router';
 
 import { PaginaChat } from './pagina-chat';
 import { PaginaConsumo } from './pagina-consumo';
+import { PaginaDocumentacao } from './pagina-documentacao';
 import { PaginaLogs } from './pagina-logs';
 import { PaginaProgramadores } from './pagina-programadores';
 import { PaginaTabela } from './pagina-tabela';
@@ -14,5 +15,6 @@ export const routes: Routes = [
   { path: 'programadores', component: PaginaProgramadores, title: 'Programadores · AI Usage Tracker' },
   { path: 'logs', component: PaginaLogs, title: 'Logs · AI Usage Tracker' },
   { path: 'tabela', component: PaginaTabela, title: 'Tabela · AI Usage Tracker' },
+  { path: 'documentacao', component: PaginaDocumentacao, title: 'Documentação · AI Usage Tracker' },
   { path: '**', redirectTo: 'consumo' },
 ];

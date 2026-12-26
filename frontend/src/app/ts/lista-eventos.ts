@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 
 import { FERRAMENTAS } from './dados';
 import { formatarDataHora, formatarDolar, formatarQuantidade } from './formatacao';
-import { UsageEvent } from './tipos';
+import { UsageEvent } from './types';
 
 /**
  * Lista dos eventos mais recentes, do mais novo para o mais antigo (a API já manda nessa ordem).

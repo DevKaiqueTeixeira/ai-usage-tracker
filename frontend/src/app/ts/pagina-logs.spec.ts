@@ -4,7 +4,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 
 import { API_URL } from './endpoints/api';
 import { PaginaLogs } from './pagina-logs';
-import { RegistroLog } from './tipos';
+import { RegistroLog } from './types';
 
 function log(dados: Partial<RegistroLog>): RegistroLog {
   return {

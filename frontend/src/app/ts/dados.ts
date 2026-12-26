@@ -1,4 +1,4 @@
-import { AiProvider, EffortLevel, EffortLevelId, Tool, UsageUnit } from './tipos';
+import { AiProvider, EffortLevel, EffortLevelId, Tool, UsageUnit } from './types';
 
 /**
  * As IAs disponíveis no chat. Preços são inventados.

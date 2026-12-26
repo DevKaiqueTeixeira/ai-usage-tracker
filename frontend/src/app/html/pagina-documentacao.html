@@ -1,0 +1,14 @@
+<!--
+  Tela Documentação: a documentação da API no Swagger UI, num iframe.
+  Lógica: ts/pagina-documentacao.ts | Estilos: css/tabela.css
+  A página do iframe é public/docs/index.html; o conteúdo vem de GET /openapi.yaml da API.
+-->
+<div class="coluna coluna-larga tela tabela-topo">
+  <h1 class="tela-titulo">Documentação da API</h1>
+  <p class="tela-texto">
+    Todos os endpoints, com exemplos e respostas. Em cada um, <strong>Try it out</strong> chama a API de verdade.
+    <a href="http://localhost:8080/openapi.yaml" target="_blank" rel="noopener">Ver o openapi.yaml</a>
+  </p>
+</div>
+
+<iframe class="tabela-quadro" src="/docs/index.html" title="Documentação da API (Swagger UI)"></iframe>

@@ -12,6 +12,7 @@ import (
 	"syscall"
 	"time"
 
+	"ai-usage-tracker/api"
 	"ai-usage-tracker/api/internal/adapters/dynamo"
 	"ai-usage-tracker/api/internal/adapters/memoria"
 	"ai-usage-tracker/api/internal/adapters/web"
@@ -54,6 +55,7 @@ func main() {
 	web.NovoEventoController(service.NovoEventoService(repos.eventos, time.Now), log).Rotas(mux)
 	web.NovoProgramadorController(service.NovoProgramadorService(repos.programadores), log).Rotas(mux)
 	web.NovoLogController(service.NovoLogService(repos.logs, repos.programadores, time.Now), log).Rotas(mux)
+	mux.Handle("GET /openapi.yaml", web.Documentacao(api.OpenAPI))
 	handler := web.Log(log)(web.CORS(origens)(mux))
 
 	// Timeouts: uma conexão lenta ou parada não prende o servidor para sempre.

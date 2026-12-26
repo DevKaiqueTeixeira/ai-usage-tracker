@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { ConsumoService } from './consumo.service';
-import { Summary } from '../tipos';
+import { Summary } from '../types';
 
 describe('ConsumoService', () => {
   let service: ConsumoService;

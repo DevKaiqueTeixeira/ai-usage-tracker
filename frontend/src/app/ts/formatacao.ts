@@ -1,7 +1,7 @@
 // Formatação de valores para a tela, no padrão brasileiro.
 // Funções puras: recebem um valor e devolvem texto, fáceis de testar.
 
-import { UsageUnit } from './tipos';
+import { UsageUnit } from './types';
 
 const DOLAR_2_CASAS = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'USD' });
 const DOLAR_4_CASAS = new Intl.NumberFormat('pt-BR', {

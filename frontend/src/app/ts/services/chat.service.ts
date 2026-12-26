@@ -2,7 +2,7 @@ import { Injectable } from '@angular/core';
 import { Observable, mergeMap, of, throwError, timer } from 'rxjs';
 
 import { findLevel, findProvider } from '../dados';
-import { ChatReply, ChatRequest, Usage, UsageUnit } from '../tipos';
+import { ChatReply, ChatRequest, Usage, UsageUnit } from '../types';
 
 /** Chance de um envio simulado dar certo (70%). */
 export const SUCCESS_RATE = 0.7;
