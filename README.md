@@ -88,6 +88,140 @@ cd frontend && npm test -- --watch=false --browsers=ChromeHeadless   # frontend 
 
 ---
 
+## Exemplos de uso da API
+
+Com o projeto no ar (`docker compose up --build`), a API responde em `http://localhost:8080`. Os comandos abaixo são para um terminal **bash** (Git Bash, Linux ou macOS). No PowerShell, as aspas do JSON dão trabalho: use o Git Bash, os arquivos `.http` da pasta [`requisicoes/`](requisicoes/README.md) ou o botão "Try it out" da aba **Documentação da API**.
+
+As respostas mostradas são as reais, com o seed já gravado.
+
+### 1. Registrar um evento — `POST /events` → 201
+
+```bash
+curl -s -X POST http://localhost:8080/events \
+  -H "Content-Type: application/json" \
+  -d '{
+    "event_id": "3f0c2a8e-5b1d-4c7a-9e2f-1a2b3c4d5e6f",
+    "developer_id": "dev-123",
+    "tool": "copilot",
+    "quantity": 40,
+    "cost_usd": 1.60,
+    "timestamp": "2026-12-24T09:15:00Z"
+  }'
+```
+
+```json
+{
+  "event_id": "3f0c2a8e-5b1d-4c7a-9e2f-1a2b3c4d5e6f",
+  "developer_id": "dev-123",
+  "tool": "copilot",
+  "quantity": 40,
+  "cost_usd": 1.6,
+  "timestamp": "2026-12-24T09:15:00Z"
+}
+```
+
+Mandando **o mesmo comando de novo**, a API responde **409** e não grava nem conta o evento duas vezes:
+
+```json
+{
+  "code": "DUPLICATE_EVENT",
+  "message": "esse event_id já foi gravado",
+  "errors": [{ "field": "event_id", "message": "já foi registrado: o evento não foi gravado de novo" }]
+}
+```
+
+### 2. Evento inválido — `POST /events` → 400 com todos os erros
+
+```bash
+curl -s -X POST http://localhost:8080/events \
+  -H "Content-Type: application/json" \
+  -d '{"event_id":"abc","tool":"chatgpt","quantity":0,"cost_usd":-1,"timestamp":"2030-01-01T00:00:00Z"}'
+```
+
+Os 6 problemas voltam juntos, não só o primeiro:
+
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "a requisição tem erros de validação",
+  "errors": [
+    { "field": "developer_id", "message": "é obrigatório" },
+    { "field": "event_id", "message": "deve ser um UUID válido" },
+    { "field": "tool", "message": "deve ser um de: devin, copilot, bedrock" },
+    { "field": "quantity", "message": "deve ser maior que 0" },
+    { "field": "cost_usd", "message": "deve ser maior ou igual a 0" },
+    { "field": "timestamp", "message": "não pode estar no futuro" }
+  ]
+}
+```
+
+### 3. Resumo do mês — `GET /developers/{id}/summary` → 200
+
+```bash
+curl -s "http://localhost:8080/developers/dev-123/summary?month=2026-12"
+```
+
+Sem `month`, vale o mês atual. Resultado com o seed mais o evento do exemplo 1:
+
+```json
+{
+  "developer_id": "dev-123",
+  "month": "2026-12",
+  "total_cost_usd": 64.15,
+  "total_events": 8,
+  "by_tool": {
+    "bedrock": { "quantity": 60500, "cost_usd": 22.99, "events": 2 },
+    "copilot": { "quantity": 185, "cost_usd": 7.4, "events": 4 },
+    "devin": { "quantity": 15, "cost_usd": 33.76, "events": 2 }
+  },
+  "last_activity": "2026-12-24T09:15:00Z"
+}
+```
+
+### 4. Eventos recentes, com paginação — `GET /developers/{id}/events` → 200
+
+```bash
+curl -s "http://localhost:8080/developers/dev-123/events?limit=2"
+```
+
+Do mais recente para o mais antigo. Quando há mais eventos, vem um `next_token`:
+
+```json
+{
+  "items": [
+    { "event_id": "3f0c2a8e-5b1d-4c7a-9e2f-1a2b3c4d5e6f", "developer_id": "dev-123", "tool": "copilot", "quantity": 40, "cost_usd": 1.6, "timestamp": "2026-12-24T09:15:00Z" },
+    { "event_id": "00000000-0000-4000-8000-000000000001", "developer_id": "dev-123", "tool": "devin", "quantity": 2.5, "cost_usd": 5.63, "timestamp": "2026-12-22T14:05:00Z" }
+  ],
+  "next_token": "MjAyNi0xMi0yMlQxNDowNTowMFojMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+}
+```
+
+Para a próxima página, mande o token de volta:
+
+```bash
+curl -s "http://localhost:8080/developers/dev-123/events?limit=2&next_token=MjAyNi0xMi0yMlQxNDowNTowMFojMDAwMDAwMDAtMDAwMC00MDAwLTgwMDAtMDAwMDAwMDAwMDAx"
+```
+
+### 5. Outros erros
+
+```bash
+# Mês fora do formato → 400
+curl -s "http://localhost:8080/developers/dev-123/summary?month=abc"
+# {"code":"VALIDATION_ERROR","message":"a requisição tem erros de validação","errors":[{"field":"month","message":"deve estar no formato YYYY-MM (ex.: 2026-12)"}]}
+
+# Developer sem nenhum evento → 404
+curl -s "http://localhost:8080/developers/ninguem/summary"
+# {"code":"NO_DATA","message":"developer sem dados"}
+
+# Saúde da API (testa também o DynamoDB) → 200, ou 503 se o banco não responder
+curl -s http://localhost:8080/health
+# {"message":"ok"}
+```
+
+Para ver o status de tudo o que a API respondeu (inclusive os erros do seed), use `GET /request-logs` ou a aba **Logs → Requisições da API**. Os endpoints extras (`/developers`, `/logs`) estão na pasta [`requisicoes/`](requisicoes/README.md) e no Swagger.
+
+---
+
 ## Modelagem no DynamoDB
 
 São 5 tabelas, criadas no startup do LocalStack (as 3 de dados, mais `event_ids`, que barra o evento duplicado, e `api_logs`, o registro das requisições). O `developer_id` liga as três de dados: **um programador tem vários eventos e vários logs** (relação 1 para N), e cada evento ou log pertence a um programador só.
@@ -381,7 +515,7 @@ O caminho de um `POST /events`:
 
 Os códigos ficam em [`codigos_erro.go`](api/internal/adapters/web/codigos_erro.go). No front, a pasta [`ts/erros/`](frontend/src/app/ts/erros/codigos.ts) traduz cada um numa mensagem de tela.
 
-Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cada endpoint à mão, use os arquivos da pasta [`requisicoes/`](requisicoes/README.md) ou a aba **Documentação da API** do frontend (Swagger UI), que lê o [`api/openapi.yaml`](api/openapi.yaml) e tem o botão "Try it out".
+Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Exemplos com `curl` e as respostas reais estão em [Exemplos de uso da API](#exemplos-de-uso-da-api). Para testar cada endpoint à mão, use também os arquivos da pasta [`requisicoes/`](requisicoes/README.md) ou a aba **Documentação da API** do frontend (Swagger UI), que lê o [`api/openapi.yaml`](api/openapi.yaml) e tem o botão "Try it out".
 
 ### Frontend (3 pastas)
 
@@ -560,6 +694,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 19. **Documentação na barra lateral e pasta `types`.** O Swagger saiu do container próprio (porta 8002) e virou a aba Documentação da API: a API serve o `openapi.yaml` e o front traz o Swagger UI. Os tipos saíram de um arquivo único (`tipos.ts`) para a pasta `ts/types/`, um arquivo por assunto.
 20. **Códigos de erro, Simular erros e Estudos.** Toda resposta de erro da API ganhou um `code` (mantendo a lista `errors` do case), e rota inexistente e método errado passaram a responder em JSON (404 e 405). No front, a pasta `ts/erros/` concentra a tradução de cada código numa mensagem de tela. A aba Simular erros dispara 12 requisições erradas e mostra como cada uma é tratada; a aba Estudos (temporária) reúne 22 temas com resumo e perguntas para a entrevista.
 21. **Requisições da API na aba Logs.** Os erros do seed (3 eventos inválidos e 1 repetido) só apareciam no terminal. Agora a API grava cada requisição respondida na tabela `api_logs`, com o status, o `code` e os campos recusados, e a aba Logs ganhou a visão **Requisições da API** (`GET /request-logs`), com o resumo por status e o filtro "só os erros". Ao subir do zero, ela já mostra os 400 e o 409 do seed.
+22. **Exemplos de uso da API no README.** O case pede exemplos de uso no README, e ele só apontava para a pasta `requisicoes/` e para o Swagger. Entrou a seção com os `curl` de cada endpoint do case e as respostas reais (201, 409, 400 com todos os erros, resumo, paginação com `next_token`, 404).
 ---
 
 ## Como usei IA
@@ -584,6 +719,7 @@ Pedido pelo case e feito:
 - [x] **`scripts/seed.sh`** com 16 eventos válidos (3 devs, 3 ferramentas, 2 meses), 3 inválidos e 1 repetido, rodando sozinho no `docker compose up`
 - [x] **Configuração por variáveis de ambiente** e **logs em JSON**
 - [x] **Testes** no backend (validação e resumo) e no frontend
+- [x] **README** com como rodar e testar, [exemplos de uso da API](#exemplos-de-uso-da-api), modelagem do DynamoDB, decisões e uso de IA
 
 Melhorias que ficaram de fora:
 
