@@ -8,21 +8,29 @@ import { findLevel } from './dados';
 import { formatarDataHora, formatarDolar, formatarQuantidade } from './formatacao';
 import { LIMITE_LOGS, LogsService } from './services/logs.service';
 import { ProgramadoresService } from './services/programadores.service';
+import { RequisicoesApi } from './requisicoes-api';
 import { Programador, RegistroLog } from './types';
 
 /**
- * Tela de Logs: tudo o que foi enviado no chat, com quem enviou, a IA, o que foi
- * digitado, o resultado, o consumo, o custo e a data. Lê de GET /logs.
+ * Tela de Logs, com duas visões:
+ *  - Mensagens do chat: quem enviou, a IA, o que foi digitado, o resultado, o consumo,
+ *    o custo e a data. Lê de GET /logs (tabela chat_logs).
+ *  - Requisições da API: o status de cada chamada, inclusive os erros do seed.
+ *    Fica no componente RequisicoesApi (GET /request-logs, tabela api_logs).
  * Visual: html/pagina-logs.html  |  Estilos: css/logs.css
  */
 @Component({
   selector: 'app-pagina-logs',
   templateUrl: '../html/pagina-logs.html',
+  imports: [RequisicoesApi],
 })
 export class PaginaLogs {
   private readonly logsService = inject(LogsService);
   private readonly programadoresService = inject(ProgramadoresService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** Qual visão está aberta. A de requisições só busca na API quando é aberta. */
+  protected readonly aba = signal<'chat' | 'api'>('chat');
 
   protected readonly limite = LIMITE_LOGS;
   protected readonly formatarDataHora = formatarDataHora;

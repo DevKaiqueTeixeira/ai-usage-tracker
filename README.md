@@ -44,7 +44,7 @@ As portas 4200, 4566, 8001 e 8080 precisam estar livres.
 
 ### Ordem de subida
 
-1. O **LocalStack** liga e roda [`infra/localstack/init-aws.sh`](infra/localstack/init-aws.sh), que faz o papel de "migration": cria as tabelas `usage_events`, `event_ids`, `developers` e `chat_logs` e cadastra os 4 programadores iniciais.
+1. O **LocalStack** liga e roda [`infra/localstack/init-aws.sh`](infra/localstack/init-aws.sh), que faz o papel de "migration": cria as tabelas `usage_events`, `event_ids`, `developers`, `chat_logs` e `api_logs` e cadastra os 4 programadores iniciais.
 2. O healthcheck do LocalStack só fica verde quando a última tabela existe. Só então a **API** sobe.
 3. O **frontend** sobe depois da API.
 4. O **seed** espera o `/health` da API responder, grava os dados de exemplo e termina (o container fica como "Exited (0)", e isso é esperado).
@@ -82,6 +82,7 @@ cd frontend && npm test -- --watch=false --browsers=ChromeHeadless   # frontend 
 | `DYNAMODB_TABLE_EVENT_IDS` | `event_ids` | Tabela que barra `event_id` repetido (409) |
 | `DYNAMODB_TABLE_DEVELOPERS` | `developers` | Tabela dos programadores |
 | `DYNAMODB_TABLE_LOGS` | `chat_logs` | Tabela dos logs do chat |
+| `DYNAMODB_TABLE_API_LOGS` | `api_logs` | Tabela das requisições que a API respondeu |
 | `AWS_REGION` | `us-east-1` | Região (o LocalStack aceita qualquer uma) |
 | `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` | `test` | Credenciais (o LocalStack aceita qualquer valor) |
 
@@ -89,7 +90,7 @@ cd frontend && npm test -- --watch=false --browsers=ChromeHeadless   # frontend 
 
 ## Modelagem no DynamoDB
 
-São 3 tabelas, criadas no startup do LocalStack. O `developer_id` liga as três: **um programador tem vários eventos e vários logs** (relação 1 para N), e cada evento ou log pertence a um programador só.
+São 5 tabelas, criadas no startup do LocalStack (as 3 de dados, mais `event_ids`, que barra o evento duplicado, e `api_logs`, o registro das requisições). O `developer_id` liga as três de dados: **um programador tem vários eventos e vários logs** (relação 1 para N), e cada evento ou log pertence a um programador só.
 
 ```
 developers (1) ──< usage_events (N)
@@ -145,6 +146,17 @@ Mais o atributo `name`. Todo o CRUD é por ID (`GetItem`, `PutItem`, `DeleteItem
 Mesma ideia dos eventos, com o horário em milissegundos (largura fixa) para ordenar vários envios no mesmo segundo. Os logs de uma pessoa saem com uma `Query`. "Todos os logs" usa `Scan` e ordena na API: funciona para o volume do case; com muito volume, o certo seria um índice secundário (GSI) por data.
 
 O log guarda também o **nome** do programador no momento do envio, para continuar legível se a pessoa for renomeada ou excluída.
+
+### `api_logs` (requisições que a API respondeu)
+
+| Chave | Atributo | Exemplo |
+|---|---|---|
+| Partição (HASH) | `tipo` | sempre `requisicoes` |
+| Ordenação (RANGE) | `sk` = `momento#id` | `2026-12-26T15:04:12.318Z#9c2e...` |
+
+Mais `metodo`, `caminho`, `status`, `duracao_ms`, `origem` e, nos erros, `codigo`, `mensagem` e `erros` (os campos recusados). Quem grava é o middleware [`web.Auditoria`](api/internal/adapters/web/auditoria.go), depois de cada resposta e em segundo plano, para a requisição não esperar o banco. Ficam de fora a pré-checagem do CORS (`OPTIONS`), o `/health` e as leituras do próprio `GET /request-logs`.
+
+Com uma partição só, "as mais recentes" é uma `Query` de trás para frente, sem `Scan`. A limitação conhecida é que toda escrita cai nessa partição: num sistema de verdade, o certo seria partir por dia e expirar os itens com TTL, ou mandar os logs para uma ferramenta própria (CloudWatch) em vez do banco.
 
 ---
 
@@ -209,9 +221,12 @@ Os três primeiros IDs são os do `seed.sh`, então os eventos de exemplo já fi
 
 ### Logs (extra) — `/logs`
 
-Tudo o que foi enviado no Chat, do mais recente para o mais antigo: quando, quem, qual IA e nível, **o que foi digitado**, se a IA respondeu ou falhou, o consumo e o custo. Tem filtro por programador e os totais do que está na tela (mensagens, respondidas e custo). Mostra as 100 mais recentes.
+Duas visões, escolhidas no topo da tela:
 
-Estes são logs **de negócio**, guardados no banco. Os logs que o case pede (estruturados, em JSON, de cada requisição) são outra coisa: a API já escreve no terminal uma linha JSON por requisição, e o `POST /logs` também gera uma (sem o prompt).
+- **Mensagens do chat** (`GET /logs`, tabela `chat_logs`): tudo o que foi enviado no Chat, do mais recente para o mais antigo: quando, quem, qual IA e nível, **o que foi digitado**, se a IA respondeu ou falhou, o consumo e o custo. Tem filtro por programador e os totais do que está na tela. Mostra as 100 mais recentes.
+- **Requisições da API** (`GET /request-logs`, tabela `api_logs`): cada chamada que a API respondeu, com o método e o caminho, o **status**, o **código de erro** e os campos recusados, quem chamou (`curl / seed` ou navegador) e a duração. Tem um resumo de quantas de cada status e o filtro "só os erros". É aqui que aparecem os **3 eventos inválidos (400) e o repetido (409) do seed**. Mostra as 200 mais recentes.
+
+Os logs estruturados que o case pede continuam no terminal: a API escreve uma linha JSON por requisição (`docker compose logs -f api`). A visão "Requisições da API" é o mesmo registro, guardado no banco para dar para ver pela tela.
 
 ### Tabela (extra) — `/tabela`
 
@@ -263,7 +278,7 @@ Material para a entrevista, **não faz parte do case** e será apagado antes da 
 │   └── openapi.yaml          # documentação da API (servida em GET /openapi.yaml)
 ├── frontend/                 # Frontend Angular + Dockerfile + nginx.conf
 ├── infra/localstack/
-│   └── init-aws.sh           # cria as 4 tabelas e o cadastro inicial (a "migration")
+│   └── init-aws.sh           # cria as 5 tabelas e o cadastro inicial (a "migration")
 ├── requisicoes/              # uma chamada por arquivo (.http), separadas por recurso
 │   ├── saude/  eventos/  programadores/  logs/
 │   └── README.md             # como usar (VS Code REST Client ou IntelliJ)
@@ -336,6 +351,7 @@ O caminho de um `POST /events`:
 | `DELETE /developers/{id}` | 204; 404 |
 | `POST /logs` | 201 gravado; 400 com a lista de erros (inclusive "developer_id não está cadastrado"). `timestamp` é opcional (sem ele, vale a hora atual) |
 | `GET /logs?developer_id=&limit=50` | 200 do mais recente para o mais antigo; sem `developer_id`, de todo mundo; 400 se `limit` não for de 1 a 200 |
+| `GET /request-logs?limit=100` | 200 com as requisições que a API respondeu (status, `code`, campos recusados, origem e duração), da mais recente para a mais antiga; 400 se `limit` não for de 1 a 500 |
 
 **Formato dos erros.** Toda resposta de erro tem o mesmo corpo: o status HTTP diz a família do erro, e o `code` diz qual erro foi, para o frontend escolher a mensagem sem depender do texto. Os erros de validação continuam com a lista `errors` do case:
 
@@ -480,6 +496,8 @@ frontend/src/app/
 - **`web/evento_controller_test.go`:** a API montada de ponta a ponta: 201, 400 juntando erros do DTO e do service sem repetir campo, JSON quebrado, gravar e consultar, status de erro das consultas, CORS liberando só a origem configurada, **409** no segundo envio do mesmo evento (e o resumo continua com 1) e **`next_token`** de ponta a ponta (token inválido dá 400).
 - **`service/programador_service_test.go`:** espaços sobrando no nome são limpos; ID e nome inválidos devolvem os dois erros de uma vez; ID repetido dá conflito; editar ou excluir quem não existe dá 404; lista em ordem alfabética.
 - **`service/log_service_test.go`:** o log guarda o nome do programador e o horário da API; aceita `timestamp` do passado e recusa futuro ou fora do formato; programador não cadastrado é recusado; um log com 7 problemas devolve os 7; falha da IA é aceita sem consumo; ordem, filtro por programador e limite.
+- **`service/requisicao_service_test.go`:** as requisições saem da mais recente para a mais antiga, com limite, e o service gera o ID; `limit` acima de 500 é recusado.
+- **`web/auditoria_test.go`:** com a API montada, um evento válido (201), um inválido (400 com `VALIDATION_ERROR` e os campos), um repetido (409) e um `month=abc` ficam registrados com o status, o código, os campos e a origem (curl ou navegador); o `/health` e a própria leitura ficam de fora; `limit` inválido dá 400.
 - **`web/programador_log_controller_test.go`:** o CRUD inteiro em sequência (201, 409, 200, 404, 204), cadastro vazio com os dois erros, `POST` e `GET /logs`, log vazio com os 5 obrigatórios, **413** para corpo acima de 1 MB e CORS liberando `PUT` e `DELETE`.
 - **`web/codigos_erro_test.go`:** os 10 erros da API, cada um com o status e o `code` certos (validação, JSON quebrado, 413, mês inválido, sem dados, programador inexistente, 409 de evento e de programador, rota inexistente e 405 com o cabeçalho `Allow`).
 - **`web/documentacao_test.go`:** `GET /openapi.yaml` responde 200, como YAML, com os endpoints do case.
@@ -487,7 +505,7 @@ frontend/src/app/
 
 ### Frontend
 
-67 testes unitários, todos passando:
+71 testes unitários, todos passando:
 
 - **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar; **Carregar mais** aparece só com `next_token`, junta a próxima página e some na última.
 - **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, 5 eventos por página, `next_token` na URL e `developer_id` escapado.
@@ -500,7 +518,8 @@ frontend/src/app/
 - **`pagina-tabela.spec`:** o iframe e o link apontam para o dynamodb-admin.
 - **`pagina-chat.spec`:** o select lista os programadores e começa pelo primeiro; sem ninguém cadastrado, não deixa enviar; a resposta vira um `POST /events` no formato do case e um `POST /logs` com o mesmo `event_id`, para o programador escolhido; falha da IA grava só o log, com custo zero; API fora do ar ou log não salvo aparecem na mensagem.
 - **`pagina-programadores.spec`:** lista, estado vazio e de erro; cadastrar com `POST` (e a pessoa entra em ordem alfabética); erros da API em português; editar com `PUT` só o nome, com o ID travado; excluir com `DELETE` só depois de confirmar.
-- **`pagina-logs.spec`:** mostra prompt, resultado, consumo e custo de cada mensagem e os totais; filtra por programador (`developer_id` na URL); estados vazio e de erro.
+- **`pagina-logs.spec`:** mostra prompt, resultado, consumo e custo de cada mensagem e os totais; filtra por programador (`developer_id` na URL); estados vazio e de erro; troca para "Requisições da API", que só é buscada quando a visão é aberta.
+- **`requisicoes-api.spec`:** cada requisição com status, título do erro, `code`, campos recusados e origem; o resumo por status; o filtro "só os erros"; estados vazio e de erro.
 - **Chat (extra):** `chat.service.spec` e `resumo-chat.spec`.
 
 ### CI (GitHub Actions)
@@ -540,6 +559,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 18. **Diferenciais e dados de exemplo automáticos.** Entraram todos os diferenciais que faltavam: 409 para evento duplicado (tabela `event_ids` e transação), paginação com `next_token` e "Carregar mais", graceful shutdown com timeouts, OpenAPI com Swagger, Makefile e CI no GitHub Actions. O seed virou um serviço do compose e passou a gravar também os logs, então o projeto já sobe com dados. Testado do zero: `docker compose down`, `up --build`, as telas no navegador, os testes de integração contra o LocalStack e a API desligando em 0,7 s no `stop`.
 19. **Documentação na barra lateral e pasta `types`.** O Swagger saiu do container próprio (porta 8002) e virou a aba Documentação da API: a API serve o `openapi.yaml` e o front traz o Swagger UI. Os tipos saíram de um arquivo único (`tipos.ts`) para a pasta `ts/types/`, um arquivo por assunto.
 20. **Códigos de erro, Simular erros e Estudos.** Toda resposta de erro da API ganhou um `code` (mantendo a lista `errors` do case), e rota inexistente e método errado passaram a responder em JSON (404 e 405). No front, a pasta `ts/erros/` concentra a tradução de cada código numa mensagem de tela. A aba Simular erros dispara 12 requisições erradas e mostra como cada uma é tratada; a aba Estudos (temporária) reúne 22 temas com resumo e perguntas para a entrevista.
+21. **Requisições da API na aba Logs.** Os erros do seed (3 eventos inválidos e 1 repetido) só apareciam no terminal. Agora a API grava cada requisição respondida na tabela `api_logs`, com o status, o `code` e os campos recusados, e a aba Logs ganhou a visão **Requisições da API** (`GET /request-logs`), com o resumo por status e o filtro "só os erros". Ao subir do zero, ela já mostra os 400 e o 409 do seed.
 ---
 
 ## Como usei IA

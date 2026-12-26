@@ -1,14 +1,30 @@
 <!--
-  Tela de Logs: cada mensagem enviada no chat (GET /logs).
+  Tela de Logs, com duas visões:
+    - Mensagens do chat (GET /logs): filtro por programador, totais e a tabela.
+    - Requisições da API (GET /request-logs): o componente app-requisicoes-api.
   Lógica: ts/pagina-logs.ts | Estilos: css/logs.css
-  Partes: filtro por programador, totais e a tabela, com os estados carregando, erro e vazio.
 -->
 <div class="coluna coluna-larga tela">
-  <h1 class="tela-titulo">Logs do chat</h1>
+  <h1 class="tela-titulo">Logs</h1>
   <p class="tela-texto">
-    Cada mensagem enviada no Chat: quem enviou, a IA, o que foi digitado, o resultado, o consumo e o custo.
+    @if (aba() === 'chat') {
+      Cada mensagem enviada no Chat: quem enviou, a IA, o que foi digitado, o resultado, o consumo e o custo.
+    } @else {
+      Cada requisição que a API respondeu, com o status e, nos erros, o código e os campos recusados.
+      Os eventos inválidos (400) e o repetido (409) do seed aparecem aqui.
+    }
   </p>
 
+  <div class="abas-logs" role="tablist" aria-label="Tipo de log">
+    <button type="button" role="tab" class="aba-log" [class.aba-log-ativa]="aba() === 'chat'"
+            [attr.aria-selected]="aba() === 'chat'" (click)="aba.set('chat')">Mensagens do chat</button>
+    <button type="button" role="tab" class="aba-log" [class.aba-log-ativa]="aba() === 'api'"
+            [attr.aria-selected]="aba() === 'api'" (click)="aba.set('api')">Requisições da API</button>
+  </div>
+
+  @if (aba() === 'api') {
+    <app-requisicoes-api />
+  } @else {
   <div class="filtros">
     <label class="campo">
       Programador
@@ -101,5 +117,6 @@
         </div>
       }
     }
+  }
   }
 </div>

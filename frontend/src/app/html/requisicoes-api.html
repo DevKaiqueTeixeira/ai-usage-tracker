@@ -1,0 +1,103 @@
+<!--
+  Requisições da API (dentro da aba Logs): cada chamada que a API respondeu (GET /request-logs).
+  Lógica: ts/requisicoes-api.ts | Estilos: css/logs.css
+-->
+<div class="filtros">
+  <label class="campo">
+    Resultado
+    <select class="campo-select" (change)="filtro.set($any($event.target).value)">
+      <option value="todas" [selected]="filtro() === 'todas'">Todas</option>
+      <option value="sucesso" [selected]="filtro() === 'sucesso'">Só as que deram certo (2xx)</option>
+      <option value="erro" [selected]="filtro() === 'erro'">Só os erros (4xx e 5xx)</option>
+    </select>
+  </label>
+  <button type="button" class="botao botao-secundario botao-alto" (click)="carregar()">Atualizar</button>
+</div>
+
+@switch (estado()) {
+  @case ('carregando') {
+    <span class="esqueleto esqueleto-tabela" role="status" aria-busy="true">
+      <span class="sr-only">Carregando as requisições…</span>
+    </span>
+  }
+
+  @case ('erro') {
+    <div class="estado estado-erro" role="alert">
+      <p class="estado-titulo">Não foi possível carregar as requisições</p>
+      <p>{{ mensagemErro() }}</p>
+      <button type="button" class="botao botao-secundario" (click)="carregar()">Tentar novamente</button>
+    </div>
+  }
+
+  @case ('pronto') {
+    @if (requisicoes().length === 0) {
+      <div class="estado">
+        <p class="estado-titulo">Nenhuma requisição registrada ainda</p>
+        <p>Chame a API (pelo seed, pelo curl ou pelas telas) e ela aparece aqui.</p>
+      </div>
+    } @else {
+      <p class="logs-totais">
+        <strong>{{ requisicoes().length }}</strong> {{ requisicoes().length === 1 ? 'requisição' : 'requisições' }},
+        <strong class="logs-erros">{{ totalErros() }}</strong> com erro
+        @if (requisicoes().length === limite) {
+          <span class="logs-limite">(mostrando as {{ limite }} mais recentes)</span>
+        }
+      </p>
+      <ul class="status-resumo" aria-label="Quantas de cada status">
+        @for (s of porStatus(); track s.status) {
+          <li><span class="selo" [class]="classeStatus(s.status)">{{ s.status }}</span> × {{ s.total }}</li>
+        }
+      </ul>
+
+      @if (visiveis().length === 0) {
+        <div class="estado">
+          <p class="estado-titulo">Nenhuma requisição com esse resultado</p>
+        </div>
+      } @else {
+        <div class="tabela-rolagem">
+          <table class="tabela tabela-logs tabela-requisicoes">
+            <thead>
+              <tr>
+                <th scope="col">Quando</th>
+                <th scope="col">Requisição</th>
+                <th scope="col">Status</th>
+                <th scope="col">Código e detalhe</th>
+                <th scope="col">Origem</th>
+                <th scope="col" class="num">Duração</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (r of visiveis(); track r.id) {
+                <tr>
+                  <td class="quando">{{ formatarDataHora(r.timestamp) }}</td>
+                  <td class="requisicao">
+                    <span class="metodo">{{ r.method }}</span>
+                    <code [title]="r.path">{{ r.path }}</code>
+                  </td>
+                  <td><span class="selo" [class]="classeStatus(r.status)">{{ r.status }}</span></td>
+                  <td class="detalhe">
+                    @if (r.code) {
+                      <span class="nome">{{ tituloDoCodigo(r.code) }}</span>
+                      <span class="sub"><code>{{ r.code }}</code> · {{ r.message }}</span>
+                      @if (r.errors?.length) {
+                        <ul class="campos-recusados">
+                          @for (e of r.errors; track e.field) {
+                            <li><code>{{ e.field }}</code>: {{ e.message }}</li>
+                          }
+                        </ul>
+                      }
+                    } @else {
+                      <span class="sub">—</span>
+                    }
+                  </td>
+                  <td>{{ origem(r) }}</td>
+                  <td class="num">{{ r.duration_ms }} ms</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+}

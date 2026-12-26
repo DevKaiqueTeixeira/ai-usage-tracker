@@ -25,7 +25,7 @@ tags:
   - name: Programadores
     description: CRUD do cadastro (extra)
   - name: Logs
-    description: Mensagens enviadas no chat (extra)
+    description: Mensagens enviadas no chat e requisições respondidas pela API (extra)
 
 paths:
   /events:
@@ -264,6 +264,36 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Erros' }
 
+  /request-logs:
+    get:
+      tags: [Logs]
+      summary: Requisições que a API respondeu, da mais recente para a mais antiga
+      description: |
+        Cada requisição respondida fica gravada na tabela `api_logs`: método, caminho, status,
+        duração, quem chamou e, nos erros, o `code` e os campos recusados. É assim que os
+        eventos inválidos do seed (400) e o repetido (409) ficam visíveis depois.
+        Ficam de fora a pré-checagem do CORS (OPTIONS), o `/health` e as leituras deste endpoint.
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Requisicao' }
+        '400':
+          description: '`limit` fora de 1 a 500'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+
 components:
   parameters:
     DeveloperID:
@@ -389,6 +419,27 @@ components:
             properties:
               field: { type: string, example: tool }
               message: { type: string, example: 'deve ser um de: devin, copilot, bedrock' }
+
+    Requisicao:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        timestamp: { type: string, format: date-time }
+        method: { type: string, example: POST }
+        path: { type: string, example: /events }
+        status: { type: integer, example: 400 }
+        code: { type: string, example: VALIDATION_ERROR, description: Só nos erros }
+        message: { type: string, description: Só nos erros }
+        errors:
+          type: array
+          description: Só nos erros de validação
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+        duration_ms: { type: integer, example: 12 }
+        origin: { type: string, enum: [curl, navegador, outro], description: 'Pelo User-Agent: o seed usa curl' }
 
     Mensagem:
       type: object

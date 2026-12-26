@@ -86,3 +86,87 @@
   background: #fef2f2;
   color: #b91c1c;
 }
+
+/* ---------- Duas visões: Mensagens do chat e Requisições da API ---------- */
+
+.abas-logs {
+  display: inline-flex;
+  gap: 0.25rem;
+  margin-top: 1.5rem;
+  padding: 0.25rem;
+  border-radius: 0.75rem;
+  background: var(--color-lavanda);
+}
+
+.aba-log {
+  padding: 0.5rem 0.875rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: transparent;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--color-grafite);
+  cursor: pointer;
+}
+
+.aba-log:hover {
+  color: var(--color-tinta);
+}
+
+.aba-log-ativa {
+  background: var(--color-papel);
+  color: var(--color-violeta-escuro);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+.aba-log:focus-visible {
+  outline: 2px solid var(--color-violeta);
+  outline-offset: 2px;
+}
+
+/* ---------- Requisições da API ---------- */
+
+.selo-aviso {
+  background: #fffbeb;
+  color: #b45309;
+}
+
+.logs-totais .logs-erros {
+  color: #b45309;
+}
+
+.status-resumo {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem 1rem;
+  margin-top: 0.75rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.tabela-requisicoes .requisicao {
+  max-width: 22rem;
+  white-space: normal;
+  word-break: break-all;
+}
+
+.tabela-requisicoes .metodo {
+  display: inline-block;
+  min-width: 3.5rem;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--color-tinta);
+}
+
+.tabela-requisicoes .detalhe {
+  min-width: 16rem;
+  white-space: normal;
+}
+
+.campos-recusados {
+  margin-top: 0.25rem;
+  padding-left: 1rem;
+  list-style: disc;
+  font-size: 12px;
+  color: var(--color-grafite);
+}

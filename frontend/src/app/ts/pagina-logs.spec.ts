@@ -97,4 +97,18 @@ describe('PaginaLogs', () => {
     fixture.detectChanges();
     expect(tela.querySelector('.estado-erro')?.textContent).toContain('Não foi possível carregar os logs');
   });
+
+  it('troca para as requisições da API, que só são buscadas quando a visão é aberta', () => {
+    responderLogs([log({})]);
+
+    const abas = tela.querySelectorAll<HTMLButtonElement>('.aba-log');
+    expect(abas.length).toBe(2);
+    abas[1].click();
+    fixture.detectChanges();
+
+    http.expectOne((req) => req.url === `${API_URL}/request-logs`).flush({ items: [] });
+    fixture.detectChanges();
+    expect(tela.textContent).toContain('Nenhuma requisição registrada ainda');
+    expect(abas[1].getAttribute('aria-selected')).toBe('true');
+  });
 });

@@ -7,3 +7,6 @@ export const registrarLog = () => `${API_URL}/logs`;
 
 /** GET /logs?developer_id=&limit=: mensagens, da mais recente para a mais antiga */
 export const listarLogs = () => `${API_URL}/logs`;
+
+/** GET /request-logs?limit=: requisições que a API respondeu, da mais recente para a mais antiga */
+export const listarRequisicoes = () => `${API_URL}/request-logs`;

@@ -36,6 +36,7 @@ type repositorios struct {
 	eventos       ports.EventoRepositorio
 	programadores ports.ProgramadorRepositorio
 	logs          ports.LogRepositorio
+	requisicoes   ports.RequisicaoRepositorio
 }
 
 func main() {
@@ -55,8 +56,22 @@ func main() {
 	web.NovoEventoController(service.NovoEventoService(repos.eventos, time.Now), log).Rotas(mux)
 	web.NovoProgramadorController(service.NovoProgramadorService(repos.programadores), log).Rotas(mux)
 	web.NovoLogController(service.NovoLogService(repos.logs, repos.programadores, time.Now), log).Rotas(mux)
+	requisicoes := service.NovoRequisicaoService(repos.requisicoes)
+	web.NovoRequisicaoController(requisicoes, log).Rotas(mux)
 	mux.Handle("GET /openapi.yaml", web.Documentacao(api.OpenAPI))
-	handler := web.Log(log)(web.CORS(origens)(web.Rotas(mux)))
+
+	// Cada requisição respondida vai para a tabela api_logs (aba Logs → Requisições da API).
+	// Grava em segundo plano, para a resposta não esperar o banco.
+	gravarRequisicao := func(r domain.RegistroRequisicao) {
+		go func() {
+			ctx, cancelar := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancelar()
+			if err := requisicoes.Registrar(ctx, r); err != nil {
+				log.Warn("não foi possível gravar a requisição no api_logs", "erro", err)
+			}
+		}()
+	}
+	handler := web.Log(log)(web.Auditoria(gravarRequisicao)(web.CORS(origens)(web.Rotas(mux))))
 
 	// Timeouts: uma conexão lenta ou parada não prende o servidor para sempre.
 	servidor := &http.Server{
@@ -109,6 +124,7 @@ func novosRepositorios(log *slog.Logger) (repositorios, error) {
 			eventos:       memoria.NovoEventoDAO(),
 			programadores: memoria.NovoProgramadorDAO(programadoresIniciais...),
 			logs:          memoria.NovoLogDAO(),
+			requisicoes:   memoria.NovoRequisicaoDAO(),
 		}, nil
 	}
 
@@ -128,13 +144,15 @@ func novosRepositorios(log *slog.Logger) (repositorios, error) {
 	tabelaIDs := variavel("DYNAMODB_TABLE_EVENT_IDS", "event_ids")
 	tabelaProgramadores := variavel("DYNAMODB_TABLE_DEVELOPERS", "developers")
 	tabelaLogs := variavel("DYNAMODB_TABLE_LOGS", "chat_logs")
+	tabelaRequisicoes := variavel("DYNAMODB_TABLE_API_LOGS", "api_logs")
 	log.Info("usando DynamoDB", "endpoint", endpoint,
-		"tabela_eventos", tabelaEventos, "tabela_event_ids", tabelaIDs, "tabela_programadores", tabelaProgramadores, "tabela_logs", tabelaLogs)
+		"tabela_eventos", tabelaEventos, "tabela_event_ids", tabelaIDs, "tabela_programadores", tabelaProgramadores, "tabela_logs", tabelaLogs, "tabela_requisicoes", tabelaRequisicoes)
 
 	return repositorios{
 		eventos:       dynamo.NovoEventoDAO(cliente, tabelaEventos, tabelaIDs),
 		programadores: dynamo.NovoProgramadorDAO(cliente, tabelaProgramadores),
 		logs:          dynamo.NovoLogDAO(cliente, tabelaLogs),
+		requisicoes:   dynamo.NovoRequisicaoDAO(cliente, tabelaRequisicoes),
 	}, nil
 }
 

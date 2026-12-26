@@ -404,7 +404,8 @@ export const TEMAS: TemaEstudo[] = [
       'Erros inesperados são logados com o detalhe (level ERROR), enquanto a resposta ao cliente é genérica.',
       'JSON é fácil de filtrar em ferramentas (CloudWatch, Datadog, jq): ex.: todas as requisições com status 500.',
       'Para ver: docker compose logs -f api (ou make logs).',
-      'Não confundir: a aba Logs do front mostra os logs do CHAT (tabela chat_logs no DynamoDB), que é outra coisa.',
+      'A aba Logs tem duas visões: "Mensagens do chat" (tabela chat_logs) e "Requisições da API" (tabela api_logs).',
+      'Requisições da API: o middleware Auditoria (auditoria.go) grava, depois de cada resposta, o status, o code e os campos recusados. É onde aparecem os 400 e o 409 do seed.',
     ],
     perguntas: [
       {
@@ -424,7 +425,26 @@ export const TEMAS: TemaEstudo[] = [
         tipo: 'aberta',
         pergunta: 'Qual a diferença entre a aba Logs e os logs da API?',
         resposta:
-          'A aba Logs é dado de negócio: cada mensagem do chat, gravada na tabela chat_logs e lida pelo GET /logs. Os logs da API são o diário técnico de cada requisição, só no terminal/container, para investigar problemas.',
+          'A visão "Mensagens do chat" é dado de negócio: cada mensagem, na tabela chat_logs (GET /logs). Os logs da API são o diário técnico de cada requisição: saem em JSON no terminal (o que o case pede) e também ficam na tabela api_logs, que a visão "Requisições da API" lê pelo GET /request-logs.',
+      },
+      {
+        tipo: 'multipla',
+        pergunta: 'Onde você vê, pela tela, os eventos inválidos que o seed manda?',
+        opcoes: [
+          'Na aba Consumo, na lista de eventos',
+          'Na aba Logs → Requisições da API, filtrando "só os erros"',
+          'Na aba Tabela, na tabela usage_events',
+          'Não dá para ver: eles não são gravados em lugar nenhum',
+        ],
+        correta: 1,
+        explicacao:
+          'Os eventos inválidos são recusados, então não entram em usage_events. O que fica é o registro da requisição (status 400, VALIDATION_ERROR e os campos) na tabela api_logs.',
+      },
+      {
+        tipo: 'aberta',
+        pergunta: 'Por que a API grava o log da requisição em segundo plano (goroutine) e não antes de responder?',
+        resposta:
+          'Para a resposta não esperar o banco: o cliente recebe o 201 ou o 400 na hora, e a gravação do log acontece depois. Se o log falhar, a API só escreve um aviso; a requisição em si não é afetada. A troca é que, se a API cair logo depois de responder, esse registro pode se perder, o que é aceitável para um log.',
       },
     ],
   },

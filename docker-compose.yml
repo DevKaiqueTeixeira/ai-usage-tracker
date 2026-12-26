@@ -46,6 +46,7 @@ services:
       DYNAMODB_TABLE_EVENT_IDS: event_ids
       DYNAMODB_TABLE_DEVELOPERS: developers
       DYNAMODB_TABLE_LOGS: chat_logs
+      DYNAMODB_TABLE_API_LOGS: api_logs
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
