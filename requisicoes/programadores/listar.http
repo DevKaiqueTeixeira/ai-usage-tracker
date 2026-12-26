@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Lista os programadores em ordem alfabética (200)
+GET {{api}}/developers

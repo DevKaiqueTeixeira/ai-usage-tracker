@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 
 describe('App (estrutura)', () => {
-  it('mostra o nome do app e o menu com as duas telas', () => {
+  it('mostra o nome do app e o menu lateral com as quatro telas', () => {
     TestBed.configureTestingModule({ imports: [App], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -15,6 +15,8 @@ describe('App (estrutura)', () => {
     expect(links).toEqual([
       ['Consumo', '/consumo'],
       ['Chat', '/chat'],
+      ['Cadastrar programadores', '/programadores'],
+      ['Logs', '/logs'],
     ]);
   });
 });

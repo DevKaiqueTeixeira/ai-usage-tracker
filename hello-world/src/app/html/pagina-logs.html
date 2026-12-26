@@ -1,0 +1,105 @@
+<!--
+  Tela de Logs: cada mensagem enviada no chat (GET /logs).
+  Lógica: ts/pagina-logs.ts | Estilos: css/logs.css
+  Partes: filtro por programador, totais e a tabela, com os estados carregando, erro e vazio.
+-->
+<div class="coluna coluna-larga tela">
+  <h1 class="tela-titulo">Logs do chat</h1>
+  <p class="tela-texto">
+    Cada mensagem enviada no Chat: quem enviou, a IA, o que foi digitado, o resultado, o consumo e o custo.
+  </p>
+
+  <div class="filtros">
+    <label class="campo">
+      Programador
+      <select class="campo-select" (change)="filtrar($any($event.target).value)">
+        <option value="" [selected]="filtro() === ''">Todos</option>
+        @for (p of programadores(); track p.developer_id) {
+          <option [value]="p.developer_id" [selected]="p.developer_id === filtro()">{{ p.name }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" class="botao botao-secundario botao-alto" (click)="carregar()">Atualizar</button>
+  </div>
+
+  @switch (estado()) {
+    @case ('carregando') {
+      <span class="esqueleto esqueleto-tabela" role="status" aria-busy="true">
+        <span class="sr-only">Carregando os logs…</span>
+      </span>
+    }
+
+    @case ('erro') {
+      <div class="estado estado-erro" role="alert">
+        <p class="estado-titulo">Não foi possível carregar os logs</p>
+        <p>{{ mensagemErro() }}</p>
+        <button type="button" class="botao botao-secundario" (click)="carregar()">Tentar novamente</button>
+      </div>
+    }
+
+    @case ('pronto') {
+      @if (logs().length === 0) {
+        <div class="estado">
+          <p class="estado-titulo">
+            @if (filtro()) {
+              Nenhuma mensagem de {{ nomeDoFiltro() }}
+            } @else {
+              Nenhuma mensagem ainda
+            }
+          </p>
+          <p>Envie um prompt na tela de Chat e ele aparece aqui.</p>
+        </div>
+      } @else {
+        <p class="logs-totais">
+          <strong>{{ logs().length }}</strong> {{ logs().length === 1 ? 'mensagem' : 'mensagens' }},
+          {{ respondidas() }} {{ respondidas() === 1 ? 'respondida' : 'respondidas' }},
+          <strong class="logs-custo">{{ formatarDolar(custoTotal()) }}</strong> no total
+          @if (logs().length === limite) {
+            <span class="logs-limite">(mostrando as {{ limite }} mais recentes)</span>
+          }
+        </p>
+
+        <div class="tabela-rolagem">
+          <table class="tabela tabela-logs">
+            <thead>
+              <tr>
+                <th scope="col">Quando</th>
+                <th scope="col">Programador</th>
+                <th scope="col">IA</th>
+                <th scope="col">Prompt</th>
+                <th scope="col">Resultado</th>
+                <th scope="col" class="num">Consumo</th>
+                <th scope="col" class="num">Custo</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (log of logs(); track log.log_id) {
+                <tr>
+                  <td class="quando">{{ formatarDataHora(log.timestamp) }}</td>
+                  <td>
+                    <span class="nome">{{ log.developer_name }}</span>
+                    <span class="sub">{{ log.developer_id }}</span>
+                  </td>
+                  <td>
+                    {{ log.ai }}
+                    <span class="sub">nível {{ nivel(log) }}</span>
+                  </td>
+                  <td class="prompt" [title]="log.prompt">{{ log.prompt }}</td>
+                  <td>
+                    @if (log.status === 'success') {
+                      <span class="selo selo-ok">Respondida</span>
+                    } @else {
+                      <span class="selo selo-erro">Falhou</span>
+                    }
+                  </td>
+                  <td class="num">{{ consumo(log) }}</td>
+                  <td class="num custo">{{ formatarDolar(log.cost_usd) }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      }
+    }
+  }
+</div>

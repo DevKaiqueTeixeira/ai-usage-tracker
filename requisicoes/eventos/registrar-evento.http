@@ -1,0 +1,14 @@
+@api = http://localhost:8080
+
+### Grava um evento de consumo (201)
+POST {{api}}/events
+Content-Type: application/json
+
+{
+  "event_id": "8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c",
+  "developer_id": "dev-123",
+  "tool": "devin",
+  "quantity": 12.5,
+  "cost_usd": 28.13,
+  "timestamp": "2026-12-15T10:30:00Z"
+}

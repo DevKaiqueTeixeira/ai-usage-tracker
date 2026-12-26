@@ -1,0 +1,18 @@
+@api = http://localhost:8080
+
+### Grava uma mensagem do chat no log (201; 400 se o programador não estiver cadastrado)
+# log_id e timestamp são gerados pela API.
+POST {{api}}/logs
+Content-Type: application/json
+
+{
+  "developer_id": "dev-123",
+  "ai": "Claude",
+  "level": "medio",
+  "prompt": "Como modelar eventos de consumo no DynamoDB?",
+  "status": "success",
+  "tool": "bedrock",
+  "quantity": 920,
+  "unit": "tokens",
+  "cost_usd": 0.0138
+}

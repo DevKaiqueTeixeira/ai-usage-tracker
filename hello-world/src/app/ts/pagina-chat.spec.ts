@@ -1,25 +1,37 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed, fakeAsync, tick } from '@angular/core/testing';
+import { provideRouter } from '@angular/router';
 
 import { API_URL } from './consumo.service';
 import { PaginaChat } from './pagina-chat';
-import { UsageEvent } from './tipos';
+import { NovoRegistroLog, Programador, UsageEvent } from './tipos';
+
+const PROGRAMADORES: Programador[] = [
+  { developer_id: 'dev-456', name: 'Evellyn Cristina' },
+  { developer_id: 'dev-123', name: 'Kaique de Lima' },
+];
 
 describe('PaginaChat', () => {
   let fixture: ComponentFixture<PaginaChat>;
   let tela: HTMLElement;
   let http: HttpTestingController;
 
+  /** Cria a tela e responde o GET /developers com a lista informada. */
+  function abrir(programadores: Programador[] = PROGRAMADORES): void {
+    fixture = TestBed.createComponent(PaginaChat);
+    tela = fixture.nativeElement;
+    fixture.detectChanges();
+    http.expectOne(`${API_URL}/developers`).flush({ items: programadores });
+    fixture.detectChanges();
+  }
+
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [PaginaChat],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
-    fixture = TestBed.createComponent(PaginaChat);
-    tela = fixture.nativeElement;
     http = TestBed.inject(HttpTestingController);
-    fixture.detectChanges();
   });
 
   afterEach(() => http.verify());
@@ -31,10 +43,10 @@ describe('PaginaChat', () => {
     fixture.detectChanges();
   }
 
-  function digitarDeveloper(texto: string): void {
-    const campo = tela.querySelector<HTMLInputElement>('.developer-campo input')!;
-    campo.value = texto;
-    campo.dispatchEvent(new Event('input'));
+  function escolherProgramador(id: string): void {
+    const select = tela.querySelector<HTMLSelectElement>('.developer-campo select')!;
+    select.value = id;
+    select.dispatchEvent(new Event('change'));
     fixture.detectChanges();
   }
 
@@ -51,23 +63,28 @@ describe('PaginaChat', () => {
     fixture.detectChanges();
   }
 
-  /** Espera a resposta simulada e devolve o POST /events que ela gerou, respondendo 201. */
-  function responderPost(): UsageEvent {
+  /** Espera a resposta simulada, responde o POST /events e o POST /logs, e devolve os dois corpos. */
+  function responderGravacoes(): { evento: UsageEvent; log: NovoRegistroLog } {
     tick(2000);
-    const pedido = http.expectOne(`${API_URL}/events`);
-    expect(pedido.request.method).toBe('POST');
-    pedido.flush(pedido.request.body, { status: 201, statusText: 'Created' });
+    const pedidoEvento = http.expectOne(`${API_URL}/events`);
+    pedidoEvento.flush(pedidoEvento.request.body, { status: 201, statusText: 'Created' });
+    const pedidoLog = http.expectOne(`${API_URL}/logs`);
+    pedidoLog.flush({}, { status: 201, statusText: 'Created' });
     fixture.detectChanges();
-    return pedido.request.body;
+    return { evento: pedidoEvento.request.body, log: pedidoLog.request.body };
   }
 
-  it('começa vazia, convidando a conversar com a IA escolhida', () => {
+  it('lista os programadores no select e começa pelo primeiro', () => {
+    abrir();
+
+    const opcoes = Array.from(tela.querySelectorAll('.developer-campo option')).map((o) => o.textContent?.trim());
+    expect(opcoes).toEqual(['Evellyn Cristina (dev-456)', 'Kaique de Lima (dev-123)']);
+    expect(tela.querySelector<HTMLSelectElement>('.developer-campo select')!.value).toBe('dev-456');
     expect(tela.querySelector('.vazio-titulo')?.textContent).toContain('Converse com GPT');
-    expect(tela.querySelector('.gasto-legenda')?.textContent).toContain('Nenhuma resposta ainda');
-    expect(tela.querySelector('.developer-proximo')?.textContent).toContain('dev-123');
   });
 
   it('troca a IA e o nível ao clicar nas opções', () => {
+    abrir();
     clicarOpcao('Devin');
     clicarOpcao('Alto');
 
@@ -77,98 +94,114 @@ describe('PaginaChat', () => {
   });
 
   it('não envia texto vazio', () => {
+    abrir();
     digitar('   ');
     enviar();
 
     expect(tela.querySelectorAll('.msg-usuario').length).toBe(0);
   });
 
-  it('grava a resposta na API com POST /events no formato do case', fakeAsync(() => {
+  it('sem ninguém cadastrado, avisa e não deixa enviar', () => {
+    abrir([]);
+    digitar('Olá');
+
+    expect(tela.querySelector('.developer-aviso')?.textContent).toContain('Ninguém cadastrado');
+    expect(tela.querySelector<HTMLButtonElement>('.caixa-enviar')!.disabled).toBeTrue();
+  });
+
+  it('grava o evento e o log para o programador escolhido', fakeAsync(() => {
     spyOn(Math, 'random').and.returnValue(0.1); // força sucesso
+    abrir();
+    escolherProgramador('dev-123');
 
     digitar('  Olá  ');
     enviar();
     expect(tela.querySelector('.msg-usuario')?.textContent).toBe('Olá');
     expect(tela.querySelector('textarea')!.value).toBe('');
 
-    const evento = responderPost();
+    const { evento, log } = responderGravacoes();
 
     expect(evento.developer_id).toBe('dev-123');
     expect(evento.tool).toBe('copilot'); // GPT é gravado como copilot
-    expect(evento.quantity).toBeGreaterThan(0);
-    expect(evento.event_id).toMatch(/^[0-9a-f-]{36}$/);
     expect(evento.timestamp).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
 
-    expect(tela.querySelector('.msg-ia .msg-consumo')?.textContent).toContain('requisiç');
-    expect(tela.querySelector('.msg-registro')?.textContent).toContain('Gravado na API para dev-123 como copilot');
+    expect(log).toEqual(
+      jasmine.objectContaining({
+        developer_id: 'dev-123',
+        ai: 'GPT',
+        level: 'medio',
+        prompt: 'Olá',
+        status: 'success',
+        tool: 'copilot',
+        event_id: evento.event_id,
+      }),
+    );
+    expect(log.cost_usd).toBe(evento.cost_usd);
+
+    expect(tela.querySelector('.msg-registro')?.textContent).toContain('Gravado na API para Kaique de Lima como copilot');
     expect(tela.querySelectorAll('.fita-trecho').length).toBe(1);
   }));
 
-  it('sem developer digitado, reveza entre dev-123, dev-456 e dev-789', fakeAsync(() => {
-    spyOn(Math, 'random').and.returnValue(0.1);
-    const usados: string[] = [];
+  it('quando a IA falha, grava só o log, sem evento e sem custo', fakeAsync(() => {
+    spyOn(Math, 'random').and.returnValue(0.95); // força erro
+    abrir();
 
-    for (let i = 0; i < 4; i++) {
-      digitar(`prompt ${i}`);
-      enviar();
-      usados.push(responderPost().developer_id ?? '');
-    }
+    digitar('Olá');
+    enviar();
+    tick(2000);
+    const pedidoLog = http.expectOne(`${API_URL}/logs`);
+    pedidoLog.flush({}, { status: 201, statusText: 'Created' });
+    fixture.detectChanges();
 
-    expect(usados).toEqual(['dev-123', 'dev-456', 'dev-789', 'dev-123']);
+    http.expectNone(`${API_URL}/events`);
+    expect(pedidoLog.request.body).toEqual(
+      jasmine.objectContaining({ developer_id: 'dev-456', status: 'error', cost_usd: 0 }),
+    );
+    expect(tela.querySelector('.msg-erro')?.textContent).toContain('falha simulada');
+    expect(tela.querySelector('.msg-erro button')?.textContent).toContain('Reenviar prompt');
   }));
 
-  it('usa o developer digitado em todos os envios', fakeAsync(() => {
+  it('mostra quando a API está fora do ar, sem perder a resposta', fakeAsync(() => {
     spyOn(Math, 'random').and.returnValue(0.1);
-    digitarDeveloper('  dev-999  ');
-    expect(tela.querySelector('.developer-proximo')?.textContent).toContain('dev-999');
-
-    digitar('primeiro');
-    enviar();
-    const primeiro = responderPost();
-    digitar('segundo');
-    enviar();
-    const segundo = responderPost();
-
-    expect([primeiro.developer_id, segundo.developer_id]).toEqual(['dev-999', 'dev-999']);
-  }));
-
-  it('mostra quando a API recusa ou está fora do ar, sem perder a resposta', fakeAsync(() => {
-    spyOn(Math, 'random').and.returnValue(0.1);
+    abrir();
 
     digitar('Olá');
     enviar();
     tick(2000);
     http.expectOne(`${API_URL}/events`).error(new ProgressEvent('error'), { status: 0 });
+    http.expectOne(`${API_URL}/logs`).error(new ProgressEvent('error'), { status: 0 });
     fixture.detectChanges();
 
     expect(tela.querySelector('.msg-ia .msg-texto')).not.toBeNull();
     expect(tela.querySelector('.msg-registro-erro')?.textContent).toContain('Não foi possível falar com a API');
   }));
 
-  it('mostra o erro com o botão de reenviar quando a IA falha, sem gravar na API', fakeAsync(() => {
-    spyOn(Math, 'random').and.returnValue(0.95); // força erro
+  it('avisa quando o evento foi gravado, mas o log não', fakeAsync(() => {
+    spyOn(Math, 'random').and.returnValue(0.1);
+    abrir();
 
     digitar('Olá');
     enviar();
     tick(2000);
+    const pedidoEvento = http.expectOne(`${API_URL}/events`);
+    pedidoEvento.flush(pedidoEvento.request.body, { status: 201, statusText: 'Created' });
+    http.expectOne(`${API_URL}/logs`).flush({}, { status: 500, statusText: 'Erro' });
     fixture.detectChanges();
 
-    http.expectNone(`${API_URL}/events`);
-    expect(tela.querySelector('.msg-erro')?.textContent).toContain('falha simulada');
-    expect(tela.querySelector('.msg-erro button')?.textContent).toContain('Reenviar prompt');
-    expect(tela.querySelectorAll('.fita-trecho').length).toBe(0);
+    expect(tela.querySelector('.msg-registro-erro')?.textContent).toContain('o log da mensagem não foi salvo');
   }));
 
   it('dá a cada trecho da fita a sua parte do total, somando 1', fakeAsync(() => {
     spyOn(Math, 'random').and.returnValue(0.1);
+    abrir();
 
     digitar('primeiro');
     enviar();
-    responderPost();
+    responderGravacoes();
     clicarOpcao('Devin');
     digitar('segundo');
     enviar();
-    responderPost();
+    responderGravacoes();
 
     const pesos = Array.from(tela.querySelectorAll<HTMLElement>('.fita-trecho')).map((t) =>
       Number(t.style.getPropertyValue('--peso')),

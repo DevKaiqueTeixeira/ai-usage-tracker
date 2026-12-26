@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Logs de todo mundo, do mais recente para o mais antigo (padrão 50, máximo 200)
+GET {{api}}/logs?limit=50

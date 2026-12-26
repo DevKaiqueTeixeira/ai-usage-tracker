@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Eventos mais recentes de uma pessoa (200; 404 se não tiver nenhum)
+GET {{api}}/developers/dev-123/events?limit=20

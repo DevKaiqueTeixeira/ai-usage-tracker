@@ -1,0 +1,88 @@
+/*
+ * Estilos da tela de Logs (html/pagina-logs.html).
+ * Campos, estados e tabela vêm de consumo.css; aqui ficam só os detalhes desta tela.
+ */
+
+.tela .filtros {
+  margin-top: 1.5rem;
+}
+
+.campo-select {
+  height: 2.5rem;
+  min-width: 14rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 0.5rem;
+  background: var(--color-papel);
+  font-size: 15px;
+  font-weight: 400;
+  color: var(--color-tinta);
+}
+
+.campo-select:focus {
+  outline: none;
+  border-color: var(--color-violeta);
+  box-shadow: 0 0 0 3px var(--color-lavanda);
+}
+
+.logs-totais {
+  margin-top: 2rem;
+  font-size: 14px;
+  color: var(--color-grafite);
+}
+
+.logs-totais strong {
+  color: var(--color-tinta);
+}
+
+.logs-totais .logs-custo {
+  color: var(--color-violeta);
+}
+
+.logs-limite {
+  margin-left: 0.25rem;
+}
+
+/* Segunda linha pequena dentro da célula (ID, nível) */
+.sub {
+  display: block;
+  font-size: 12px;
+  color: var(--color-grafite);
+}
+
+/* O prompt pode ser longo: quebra em até 3 linhas; o texto inteiro fica no title */
+.tabela-logs .prompt {
+  max-width: 22rem;
+  min-width: 12rem;
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tabela-logs td {
+  vertical-align: top;
+}
+
+.custo {
+  font-weight: 600;
+}
+
+.selo {
+  display: inline-block;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.selo-ok {
+  background: var(--color-lavanda);
+  color: var(--color-violeta-escuro);
+}
+
+.selo-erro {
+  background: #fef2f2;
+  color: #b91c1c;
+}

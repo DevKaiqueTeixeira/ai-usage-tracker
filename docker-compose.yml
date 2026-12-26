@@ -4,8 +4,12 @@
 #   api         → API em Go                            http://localhost:8080
 #   frontend    → Angular servido pelo nginx           http://localhost:4200
 #
-# Ordem: o LocalStack sobe e cria a tabela; só quando ela existe (healthcheck)
-# a API sobe; o frontend sobe depois da API.
+# Ordem: o LocalStack sobe e cria as 3 tabelas (usage_events, developers e
+# chat_logs); só quando elas existem (healthcheck) a API sobe; o frontend vem depois.
+#
+# Limpar o banco: docker compose restart localstack
+# (o LocalStack não guarda nada em disco; ao religar, recria as tabelas vazias
+# e o cadastro inicial de programadores).
 
 services:
   localstack:
@@ -14,13 +18,12 @@ services:
       - "4566:4566"
     environment:
       SERVICES: dynamodb
-      DYNAMODB_TABLE: usage_events
     volumes:
-      # Scripts nesta pasta rodam quando o LocalStack fica pronto: cria a tabela.
+      # Scripts nesta pasta rodam quando o LocalStack fica pronto: cria as tabelas.
       - ./infra/localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh
     healthcheck:
-      # Só fica "saudável" quando a tabela já existe.
-      test: ["CMD", "awslocal", "dynamodb", "describe-table", "--table-name", "usage_events"]
+      # Só fica "saudável" quando a última tabela do script já existe.
+      test: ["CMD", "awslocal", "dynamodb", "describe-table", "--table-name", "chat_logs"]
       interval: 3s
       timeout: 5s
       retries: 40
@@ -34,6 +37,8 @@ services:
       PORT: "8080"
       DYNAMODB_ENDPOINT: http://localstack:4566
       DYNAMODB_TABLE: usage_events
+      DYNAMODB_TABLE_DEVELOPERS: developers
+      DYNAMODB_TABLE_LOGS: chat_logs
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test

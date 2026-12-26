@@ -1,0 +1,127 @@
+<!--
+  Tela "Cadastrar programadores" (CRUD em /developers).
+  Lógica: ts/pagina-programadores.ts | Estilos: css/cadastro.css
+  Partes: formulário (cadastrar ou editar) e a lista com Editar e Excluir.
+-->
+<div class="coluna tela">
+  <h1 class="tela-titulo">Cadastrar programadores</h1>
+  <p class="tela-texto">
+    O ID é o mesmo <code>developer_id</code> dos eventos. Quem está cadastrado aparece no Chat e nos Logs.
+  </p>
+
+  <!-- Formulário: cadastrar um novo ou editar o nome de alguém -->
+  <form class="cadastro" (submit)="salvar($event)">
+    <h2 class="secao-titulo">
+      @if (editando(); as idEditado) {
+        Editar {{ idEditado }}
+      } @else {
+        Novo programador
+      }
+    </h2>
+
+    <div class="filtros">
+      <label class="campo campo-id">
+        ID
+        <input
+          type="text"
+          name="developer_id"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="dev-999"
+          [value]="id()"
+          [disabled]="editando() !== null"
+          (input)="id.set($any($event.target).value)"
+        />
+      </label>
+      <label class="campo campo-nome">
+        Nome
+        <input
+          type="text"
+          name="name"
+          autocomplete="off"
+          placeholder="Nome completo"
+          [value]="nome()"
+          (input)="nome.set($any($event.target).value)"
+        />
+      </label>
+      <button type="submit" class="botao botao-primario" [disabled]="!podeSalvar()">
+        {{ editando() ? 'Salvar' : 'Cadastrar' }}
+      </button>
+      @if (editando()) {
+        <button type="button" class="botao botao-fantasma botao-alto" (click)="cancelar()">Cancelar</button>
+      }
+    </div>
+
+    @if (editando()) {
+      <p class="dica">O ID não muda: ele está gravado nos eventos e nos logs dessa pessoa.</p>
+    } @else {
+      <p class="dica">Use letras minúsculas, números e hífen, como dev-123.</p>
+    }
+
+    @if (errosFormulario().length > 0) {
+      <ul class="aviso aviso-erro" role="alert">
+        @for (erro of errosFormulario(); track erro) {
+          <li>{{ erro }}</li>
+        }
+      </ul>
+    }
+    @if (aviso()) {
+      <p class="aviso" role="status">{{ aviso() }}</p>
+    }
+  </form>
+
+  <!-- Lista -->
+  <section class="secao" aria-labelledby="titulo-lista">
+    <h2 id="titulo-lista" class="secao-titulo">Programadores cadastrados</h2>
+
+    @switch (estado()) {
+      @case ('carregando') {
+        <span class="esqueleto esqueleto-tabela" role="status" aria-busy="true">
+          <span class="sr-only">Carregando programadores…</span>
+        </span>
+      }
+      @case ('erro') {
+        <div class="estado estado-erro" role="alert">
+          <p class="estado-titulo">Não foi possível carregar os programadores</p>
+          <p>{{ mensagemErro() }}</p>
+          <button type="button" class="botao botao-secundario" (click)="carregar()">Tentar novamente</button>
+        </div>
+      }
+      @case ('pronto') {
+        @if (programadores().length === 0) {
+          <div class="estado">
+            <p class="estado-titulo">Ninguém cadastrado</p>
+            <p>Cadastre o primeiro programador no formulário acima.</p>
+          </div>
+        } @else {
+          <p class="secao-legenda">{{ programadores().length }} no total, em ordem alfabética.</p>
+          <div class="tabela-rolagem">
+            <table class="tabela">
+              <thead>
+                <tr>
+                  <th scope="col">Nome</th>
+                  <th scope="col">ID</th>
+                  <th scope="col" class="num">Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                @for (programador of programadores(); track programador.developer_id) {
+                  <tr [class.linha-editando]="programador.developer_id === editando()">
+                    <td class="nome">{{ programador.name }}</td>
+                    <td><code>{{ programador.developer_id }}</code></td>
+                    <td class="num acoes">
+                      <button type="button" class="botao botao-fantasma" (click)="editar(programador)">Editar</button>
+                      <button type="button" class="botao botao-fantasma botao-perigo" (click)="excluir(programador)">
+                        Excluir
+                      </button>
+                    </td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+      }
+    }
+  </section>
+</div>

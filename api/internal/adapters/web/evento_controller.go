@@ -1,9 +1,13 @@
-// Package web é o adaptador de entrada HTTP: controller, DTOs e security (CORS).
+// Package web é o adaptador de entrada HTTP. Um par controller + DTO por recurso:
+//
+//	evento_*      → endpoints do case (/events, /developers/{id}/events e /summary, /health)
+//	programador_* → CRUD de programadores (/developers)
+//	log_*         → logs do chat (/logs)
+//
+// respostas.go tem o que é comum (ler JSON, traduzir erros) e security.go, CORS e log.
 package web
 
 import (
-	"encoding/json"
-	"errors"
 	"log/slog"
 	"net/http"
 	"strconv"
@@ -11,9 +15,6 @@ import (
 	"ai-usage-tracker/api/internal/domain"
 	"ai-usage-tracker/api/internal/ports"
 )
-
-// Tamanho máximo do corpo do POST, para ninguém mandar um JSON gigante.
-const limiteCorpo = 1 << 20 // 1 MB
 
 // EventoController recebe as requisições, converte com os DTOs e chama o service.
 type EventoController struct {
@@ -36,10 +37,7 @@ func (c *EventoController) Rotas(mux *http.ServeMux) {
 // POST /events
 func (c *EventoController) criarEvento(w http.ResponseWriter, r *http.Request) {
 	var req EventoRequest
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, limiteCorpo)).Decode(&req); err != nil {
-		responderJSON(w, http.StatusBadRequest, novoErrosResponse([]domain.ErroCampo{
-			{Campo: "body", Mensagem: "JSON inválido"},
-		}))
+	if !lerJSON(w, r, &req) {
 		return
 	}
 
@@ -109,36 +107,6 @@ func (c *EventoController) saude(w http.ResponseWriter, r *http.Request) {
 	responderJSON(w, http.StatusOK, MensagemResponse{Message: "ok"})
 }
 
-// responderErro traduz os erros do núcleo em status HTTP.
 func (c *EventoController) responderErro(w http.ResponseWriter, r *http.Request, err error) {
-	var validacao *domain.ErroValidacao
-	switch {
-	case errors.As(err, &validacao):
-		responderJSON(w, http.StatusBadRequest, novoErrosResponse(validacao.Erros))
-	case errors.Is(err, domain.ErrNaoEncontrado):
-		responderJSON(w, http.StatusNotFound, MensagemResponse{Message: "developer sem dados"})
-	default:
-		c.log.Error("erro inesperado", "metodo", r.Method, "caminho", r.URL.Path, "erro", err)
-		responderJSON(w, http.StatusInternalServerError, MensagemResponse{Message: "erro interno"})
-	}
-}
-
-// juntarErros soma as duas listas sem repetir um campo já reportado.
-func juntarErros(primeiros, depois []domain.ErroCampo) []domain.ErroCampo {
-	vistos := map[string]bool{}
-	for _, e := range primeiros {
-		vistos[e.Campo] = true
-	}
-	for _, e := range depois {
-		if !vistos[e.Campo] {
-			primeiros = append(primeiros, e)
-		}
-	}
-	return primeiros
-}
-
-func responderJSON(w http.ResponseWriter, status int, corpo any) {
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(status)
-	_ = json.NewEncoder(w).Encode(corpo)
+	responderErro(w, r, c.log, err)
 }

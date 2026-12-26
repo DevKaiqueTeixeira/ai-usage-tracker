@@ -12,9 +12,27 @@ import (
 	"ai-usage-tracker/api/internal/adapters/dynamo"
 	"ai-usage-tracker/api/internal/adapters/memoria"
 	"ai-usage-tracker/api/internal/adapters/web"
+	"ai-usage-tracker/api/internal/domain"
 	"ai-usage-tracker/api/internal/ports"
 	"ai-usage-tracker/api/internal/service"
 )
+
+// programadoresIniciais é o cadastro de partida. No Docker, quem grava estes nomes é o
+// infra/localstack/init-aws.sh; aqui eles servem para o modo em memória (go run sem banco).
+// Os IDs dev-123, dev-456 e dev-789 são os mesmos do scripts/seed.sh.
+var programadoresIniciais = []domain.Programador{
+	{ID: "dev-123", Nome: "Kaique de Lima"},
+	{ID: "dev-456", Nome: "Evellyn Cristina"},
+	{ID: "dev-789", Nome: "Juliano Lanzi"},
+	{ID: "dev-012", Nome: "Mariana Elisa"},
+}
+
+// repositorios junta os DAOs (portas de saída) dos três recursos.
+type repositorios struct {
+	eventos       ports.EventoRepositorio
+	programadores ports.ProgramadorRepositorio
+	logs          ports.LogRepositorio
+}
 
 func main() {
 	log := slog.New(slog.NewJSONHandler(os.Stdout, nil))
@@ -22,17 +40,17 @@ func main() {
 	porta := variavel("PORT", "8080")
 	origens := strings.Split(variavel("CORS_ORIGINS", "http://localhost:4200"), ",")
 
-	// Monta de fora para dentro: DAO (saída) → service (núcleo) → controller (entrada).
-	dao, err := novoDAO(log)
+	// Monta de fora para dentro: DAOs (saída) → services (núcleo) → controllers (entrada).
+	repos, err := novosRepositorios(log)
 	if err != nil {
 		log.Error("não foi possível configurar o armazenamento", "erro", err)
 		os.Exit(1)
 	}
-	servico := service.NovoEventoService(dao, time.Now)
-	controller := web.NovoEventoController(servico, log)
 
 	mux := http.NewServeMux()
-	controller.Rotas(mux)
+	web.NovoEventoController(service.NovoEventoService(repos.eventos, time.Now), log).Rotas(mux)
+	web.NovoProgramadorController(service.NovoProgramadorService(repos.programadores), log).Rotas(mux)
+	web.NovoLogController(service.NovoLogService(repos.logs, repos.programadores, time.Now), log).Rotas(mux)
 	handler := web.Log(log)(web.CORS(origens)(mux))
 
 	servidor := &http.Server{
@@ -48,14 +66,18 @@ func main() {
 	}
 }
 
-// novoDAO escolhe onde guardar os eventos:
-//   - com DYNAMODB_ENDPOINT definido (Docker / LocalStack): DynamoDB
+// novosRepositorios escolhe onde guardar os dados:
+//   - com DYNAMODB_ENDPOINT definido (Docker / LocalStack): DynamoDB, uma tabela por recurso
 //   - sem ele (go run sozinho): memória, e os dados somem ao parar a API
-func novoDAO(log *slog.Logger) (ports.EventoRepositorio, error) {
+func novosRepositorios(log *slog.Logger) (repositorios, error) {
 	endpoint := os.Getenv("DYNAMODB_ENDPOINT")
 	if endpoint == "" {
 		log.Warn("DYNAMODB_ENDPOINT não definido: usando armazenamento em memória")
-		return memoria.NovoEventoDAO(), nil
+		return repositorios{
+			eventos:       memoria.NovoEventoDAO(),
+			programadores: memoria.NovoProgramadorDAO(programadoresIniciais...),
+			logs:          memoria.NovoLogDAO(),
+		}, nil
 	}
 
 	ctx, cancelar := context.WithTimeout(context.Background(), 10*time.Second)
@@ -67,12 +89,20 @@ func novoDAO(log *slog.Logger) (ports.EventoRepositorio, error) {
 		Segredo:     variavel("AWS_SECRET_ACCESS_KEY", "test"),
 	})
 	if err != nil {
-		return nil, err
+		return repositorios{}, err
 	}
 
-	tabela := variavel("DYNAMODB_TABLE", "usage_events")
-	log.Info("usando DynamoDB", "endpoint", endpoint, "tabela", tabela)
-	return dynamo.NovoEventoDAO(cliente, tabela), nil
+	tabelaEventos := variavel("DYNAMODB_TABLE", "usage_events")
+	tabelaProgramadores := variavel("DYNAMODB_TABLE_DEVELOPERS", "developers")
+	tabelaLogs := variavel("DYNAMODB_TABLE_LOGS", "chat_logs")
+	log.Info("usando DynamoDB", "endpoint", endpoint,
+		"tabela_eventos", tabelaEventos, "tabela_programadores", tabelaProgramadores, "tabela_logs", tabelaLogs)
+
+	return repositorios{
+		eventos:       dynamo.NovoEventoDAO(cliente, tabelaEventos),
+		programadores: dynamo.NovoProgramadorDAO(cliente, tabelaProgramadores),
+		logs:          dynamo.NovoLogDAO(cliente, tabelaLogs),
+	}, nil
 }
 
 // variavel lê uma variável de ambiente, com um valor padrão.

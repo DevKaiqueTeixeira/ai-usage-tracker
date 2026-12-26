@@ -97,19 +97,6 @@ type ResumoResponse struct {
 	LastActivity *string                             `json:"last_activity"`
 }
 
-type ErroCampoResponse struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
-}
-
-type ErrosResponse struct {
-	Errors []ErroCampoResponse `json:"errors"`
-}
-
-type MensagemResponse struct {
-	Message string `json:"message"`
-}
-
 func novoEventoResponse(e domain.Evento) EventoResponse {
 	return EventoResponse{
 		EventID:     e.EventID,
@@ -135,14 +122,6 @@ func novoResumoResponse(r domain.Resumo) ResumoResponse {
 	if r.LastActivity != nil {
 		momento := r.LastActivity.UTC().Format(time.RFC3339)
 		resposta.LastActivity = &momento
-	}
-	return resposta
-}
-
-func novoErrosResponse(erros []domain.ErroCampo) ErrosResponse {
-	resposta := ErrosResponse{Errors: make([]ErroCampoResponse, len(erros))}
-	for i, e := range erros {
-		resposta.Errors[i] = ErroCampoResponse{Field: e.Campo, Message: e.Mensagem}
 	}
 	return resposta
 }

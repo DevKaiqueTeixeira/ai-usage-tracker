@@ -1,0 +1,13 @@
+@api = http://localhost:8080
+
+### Evento com vários problemas: 400 com todos os erros de uma vez
+POST {{api}}/events
+Content-Type: application/json
+
+{
+  "event_id": "abc",
+  "tool": "chatgpt",
+  "quantity": 0,
+  "cost_usd": -1,
+  "timestamp": "2099-01-01T00:00:00Z"
+}

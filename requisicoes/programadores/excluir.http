@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Exclui o cadastro. Eventos e logs da pessoa continuam guardados (204; 404)
+DELETE {{api}}/developers/dev-999

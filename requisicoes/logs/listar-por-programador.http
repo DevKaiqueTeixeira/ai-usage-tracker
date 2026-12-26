@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Logs de uma pessoa
+GET {{api}}/logs?developer_id=dev-123

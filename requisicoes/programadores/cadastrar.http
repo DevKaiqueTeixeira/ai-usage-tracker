@@ -1,0 +1,10 @@
+@api = http://localhost:8080
+
+### Cadastra um programador (201; 400 com os erros; 409 se o ID já existir)
+POST {{api}}/developers
+Content-Type: application/json
+
+{
+  "developer_id": "dev-999",
+  "name": "Nova Pessoa"
+}

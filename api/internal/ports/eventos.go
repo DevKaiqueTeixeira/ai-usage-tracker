@@ -1,8 +1,9 @@
 // Package ports define as portas do hexágono: as interfaces que ligam o núcleo ao mundo de fora.
+// Um arquivo por recurso: eventos.go, programadores.go e logs.go.
 //
 //   - Porta de entrada (EventoServico): o que a aplicação oferece. A controller HTTP chama por aqui.
 //   - Porta de saída (EventoRepositorio): o que a aplicação precisa para guardar dados.
-//     O DAO (em memória hoje, DynamoDB depois) implementa esta interface.
+//     Os DAOs (memória e DynamoDB) implementam estas interfaces.
 package ports
 
 import (

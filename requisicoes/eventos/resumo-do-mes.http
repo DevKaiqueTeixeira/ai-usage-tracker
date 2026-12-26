@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Resumo do mês: total, por ferramenta e última atividade (200; 404)
+GET {{api}}/developers/dev-123/summary?month=2026-12

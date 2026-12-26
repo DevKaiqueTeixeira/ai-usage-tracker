@@ -106,3 +106,33 @@ export interface Summary {
 export interface EventsResponse {
   items: UsageEvent[];
 }
+
+// ---------- Programadores e logs do chat (endpoints extras da API) ----------
+
+/** Um programador cadastrado. O ID é o mesmo developer_id dos eventos. */
+export interface Programador {
+  developer_id: string;
+  name: string;
+}
+
+/** Uma mensagem do chat, como GET /logs devolve. */
+export interface RegistroLog {
+  log_id: string;
+  developer_id: string;
+  /** Nome no momento do envio (continua no log mesmo se o cadastro mudar). */
+  developer_name: string;
+  ai: string;
+  level: EffortLevelId;
+  prompt: string;
+  status: 'success' | 'error';
+  tool?: Tool;
+  quantity: number;
+  unit?: UsageUnit;
+  cost_usd: number;
+  event_id?: string;
+  /** ISO-8601 com milissegundos, gerado pela API. */
+  timestamp: string;
+}
+
+/** O que o chat manda em POST /logs (a API completa log_id, nome e horário). */
+export type NovoRegistroLog = Omit<RegistroLog, 'log_id' | 'developer_name' | 'timestamp'>;

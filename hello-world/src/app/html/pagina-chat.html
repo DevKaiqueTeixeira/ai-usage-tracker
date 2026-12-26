@@ -106,20 +106,39 @@
 
   <!-- Caixa de prompt com a escolha de IA e de nível -->
   <footer class="coluna rodape">
-    <!-- Para quem o evento é gravado na API -->
+    <!-- Quem está conversando: cada mensagem é gravada para esta pessoa -->
     <div class="developer-linha">
       <label class="developer-campo">
-        Developer
-        <input
-          type="text"
-          autocomplete="off"
-          spellcheck="false"
-          placeholder="vazio: reveza entre dev-123, dev-456 e dev-789"
-          [value]="developer()"
-          (input)="developer.set($any($event.target).value)"
-        />
+        Programador
+        <select
+          [disabled]="enviando() || programadores().length === 0"
+          (change)="programadorId.set($any($event.target).value)"
+        >
+          @for (p of programadores(); track p.developer_id) {
+            <option [value]="p.developer_id" [selected]="p.developer_id === programadorId()">
+              {{ p.name }} ({{ p.developer_id }})
+            </option>
+          }
+        </select>
       </label>
-      <span class="developer-proximo">Próximo envio vai para <strong>{{ proximoDeveloper() }}</strong></span>
+      @switch (estadoProgramadores()) {
+        @case ('carregando') {
+          <span class="developer-aviso">Carregando programadores…</span>
+        }
+        @case ('erro') {
+          <span class="developer-aviso developer-aviso-erro">
+            Não foi possível carregar os programadores. A API está no ar?
+            <button type="button" class="botao botao-fantasma" (click)="carregarProgramadores()">Tentar de novo</button>
+          </span>
+        }
+        @case ('pronto') {
+          @if (programadores().length === 0) {
+            <span class="developer-aviso">
+              Ninguém cadastrado. <a routerLink="/programadores">Cadastre um programador</a> para conversar.
+            </span>
+          }
+        }
+      }
     </div>
 
     <form class="caixa" (submit)="enviar($event)">

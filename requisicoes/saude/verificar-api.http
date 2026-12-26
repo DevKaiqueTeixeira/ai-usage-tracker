@@ -1,0 +1,4 @@
+@api = http://localhost:8080
+
+### Confere se a API e o DynamoDB estão no ar (200 = ok, 503 = banco fora)
+GET {{api}}/health

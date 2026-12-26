@@ -20,7 +20,7 @@ func CORS(origensPermitidas []string) func(http.Handler) http.Handler {
 			origem := r.Header.Get("Origin")
 			if origem != "" && permitida[origem] {
 				w.Header().Set("Access-Control-Allow-Origin", origem)
-				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+				w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 				w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 				w.Header().Set("Access-Control-Max-Age", "600")
 				w.Header().Add("Vary", "Origin")

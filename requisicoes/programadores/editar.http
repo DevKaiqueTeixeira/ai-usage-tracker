@@ -1,0 +1,9 @@
+@api = http://localhost:8080
+
+### Troca o nome. O ID não muda (200; 400; 404)
+PUT {{api}}/developers/dev-999
+Content-Type: application/json
+
+{
+  "name": "Nova Pessoa da Silva"
+}
