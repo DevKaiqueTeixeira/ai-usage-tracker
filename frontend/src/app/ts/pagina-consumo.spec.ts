@@ -165,4 +165,27 @@ describe('PaginaConsumo', () => {
     expect(tela.querySelector('select[name="developer_id"]')).toBeNull();
     expect(tela.querySelector('input[name="developer_id"]')).not.toBeNull();
   });
+
+  it('mostra "Carregar mais" quando vem next_token e junta a próxima página na lista', () => {
+    responder(RESUMO, { ...EVENTOS, next_token: 'pagina-2' });
+
+    const botao = () => tela.querySelector<HTMLButtonElement>('.botao-mais');
+    expect(texto(botao())).toBe('Carregar mais');
+    botao()!.click();
+    fixture.detectChanges();
+    expect(texto(botao())).toBe('Carregando…');
+
+    const req = http.expectOne((r) => r.url.endsWith('/events') && r.params.get('next_token') === 'pagina-2');
+    expect(req.request.url).toBe('http://localhost:8080/developers/dev-123/events');
+    req.flush({ items: [{ event_id: 'c', tool: 'bedrock', quantity: 900, cost_usd: 0.3, timestamp: '2026-12-01T08:00:00Z' }] });
+    fixture.detectChanges();
+
+    expect(tela.querySelectorAll('app-lista-eventos tbody tr').length).toBe(3);
+    expect(botao()).toBeNull(); // a última página não tem next_token
+  });
+
+  it('não mostra "Carregar mais" sem next_token', () => {
+    responder(RESUMO, EVENTOS);
+    expect(tela.querySelector('.botao-mais')).toBeNull();
+  });
 });

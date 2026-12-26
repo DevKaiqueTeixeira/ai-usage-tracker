@@ -2,6 +2,7 @@ package dynamo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"testing"
@@ -33,7 +34,13 @@ func novoDAO(t *testing.T) *EventoDAO {
 	if tabela == "" {
 		tabela = "usage_events"
 	}
-	return NovoEventoDAO(cliente, tabela)
+	return NovoEventoDAO(cliente, tabela, "event_ids")
+}
+
+// idDeTeste gera um UUID diferente a cada execução: a tabela event_ids guarda os IDs
+// usados, então IDs fixos dariam "duplicado" na segunda vez que o teste rodasse.
+func idDeTeste(n int) string {
+	return fmt.Sprintf("%08x-0000-4000-8000-%012d", time.Now().UnixNano()&0xffffffff, n)
 }
 
 func TestDAOGravaEConsultaNoDynamo(t *testing.T) {
@@ -46,7 +53,7 @@ func TestDAOGravaEConsultaNoDynamo(t *testing.T) {
 	for i, m := range momentos {
 		quando, _ := time.Parse(time.RFC3339, m)
 		err := dao.Salvar(ctx, domain.Evento{
-			EventID:     fmt.Sprintf("00000000-0000-4000-8000-00000000000%d", i),
+			EventID:     idDeTeste(i),
 			DeveloperID: dev,
 			Tool:        domain.Devin,
 			Quantity:    1,
@@ -58,12 +65,17 @@ func TestDAOGravaEConsultaNoDynamo(t *testing.T) {
 		}
 	}
 
-	recentes, err := dao.ListarPorDeveloper(ctx, dev, 2)
+	pagina, err := dao.ListarPorDeveloper(ctx, dev, 2, "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(recentes) != 2 || recentes[0].Timestamp.Day() != 15 || recentes[1].Timestamp.Day() != 1 {
-		t.Fatalf("recentes fora de ordem: %+v", recentes)
+	recentes := pagina.Eventos
+	if len(recentes) != 2 || recentes[0].Timestamp.Day() != 15 || recentes[1].Timestamp.Day() != 1 || pagina.Proximo == "" {
+		t.Fatalf("recentes fora de ordem: %+v", pagina)
+	}
+	resto, err := dao.ListarPorDeveloper(ctx, dev, 2, pagina.Proximo)
+	if err != nil || len(resto.Eventos) != 1 || resto.Eventos[0].Timestamp.Day() != 30 || resto.Proximo != "" {
+		t.Fatalf("segunda página: %+v, %v", resto, err)
 	}
 
 	dezembro, err := dao.ListarPorDeveloperNoMes(ctx, dev, "2026-12")
@@ -76,5 +88,26 @@ func TestDAOGravaEConsultaNoDynamo(t *testing.T) {
 
 	if err := dao.Ping(ctx); err != nil {
 		t.Fatalf("ping: %v", err)
+	}
+}
+
+func TestDAORecusaEventoDuplicadoNoDynamo(t *testing.T) {
+	dao := novoDAO(t)
+	ctx := context.Background()
+	dev := fmt.Sprintf("teste-%d", time.Now().UnixNano())
+	id := idDeTeste(9)
+	primeiro, _ := time.Parse(time.RFC3339, "2026-12-10T10:00:00Z")
+
+	if err := dao.Salvar(ctx, domain.Evento{EventID: id, DeveloperID: dev, Tool: domain.Copilot, Quantity: 1, CostUSD: 1, Timestamp: primeiro}); err != nil {
+		t.Fatal(err)
+	}
+	// Mesmo event_id em outro horário: seria outra chave na tabela, mas a transação barra.
+	outro := primeiro.Add(time.Hour)
+	err := dao.Salvar(ctx, domain.Evento{EventID: id, DeveloperID: dev, Tool: domain.Copilot, Quantity: 1, CostUSD: 1, Timestamp: outro})
+	if !errors.Is(err, domain.ErrEventoDuplicado) {
+		t.Fatalf("esperava ErrEventoDuplicado, veio %v", err)
+	}
+	if pagina, _ := dao.ListarPorDeveloper(ctx, dev, 10, ""); len(pagina.Eventos) != 1 {
+		t.Fatalf("o duplicado foi gravado: %d eventos", len(pagina.Eventos))
 	}
 }

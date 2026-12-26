@@ -29,15 +29,21 @@ describe('ConsumoService', () => {
     expect(recebido).toEqual(resumo);
   });
 
-  it('busca os eventos recentes com limite 20 por padrão', () => {
+  it('busca os eventos recentes de 5 em 5 por padrão', () => {
     service.buscarEventos('dev-123').subscribe();
 
-    http.expectOne('http://localhost:8080/developers/dev-123/events?limit=20').flush({ items: [] });
+    http.expectOne('http://localhost:8080/developers/dev-123/events?limit=5').flush({ items: [] });
   });
 
   it('escapa caracteres especiais no developer_id', () => {
     service.buscarEventos('dev/1 2', 5).subscribe();
 
     http.expectOne('http://localhost:8080/developers/dev%2F1%202/events?limit=5').flush({ items: [] });
+  });
+
+  it('manda o next_token para pedir a próxima página', () => {
+    service.buscarEventos('dev-123', 20, 'abc').subscribe();
+
+    http.expectOne('http://localhost:8080/developers/dev-123/events?limit=20&next_token=abc').flush({ items: [] });
   });
 });

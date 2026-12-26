@@ -35,10 +35,23 @@ func NovoLogService(repo ports.LogRepositorio, programadores ports.ProgramadorRe
 }
 
 // Registrar valida todos os campos de uma vez, confere se o programador existe e grava.
-// O ID e o horário são da API, não de quem chama.
+// O ID é sempre da API. O horário também, a não ser que venha um timestamp válido.
 func (s *LogService) Registrar(ctx context.Context, cmd ports.RegistrarChat) (domain.RegistroChat, error) {
 	cmd = limparComando(cmd)
 	erros := validarRegistro(cmd)
+
+	momento := s.agora().UTC()
+	if cmd.Timestamp != "" {
+		informado, err := time.Parse(time.RFC3339, cmd.Timestamp)
+		switch {
+		case err != nil:
+			erros = append(erros, domain.ErroCampo{Campo: "timestamp", Mensagem: "deve estar no formato ISO-8601 (ex.: 2026-12-15T10:30:00Z)"})
+		case informado.After(s.agora()):
+			erros = append(erros, domain.ErroCampo{Campo: "timestamp", Mensagem: "não pode estar no futuro"})
+		default:
+			momento = informado.UTC()
+		}
+	}
 
 	var programador domain.Programador
 	if cmd.DeveloperID != "" {
@@ -69,7 +82,7 @@ func (s *LogService) Registrar(ctx context.Context, cmd ports.RegistrarChat) (do
 		Unidade:       cmd.Unidade,
 		CustoUSD:      cmd.CustoUSD,
 		EventID:       cmd.EventID,
-		Timestamp:     s.agora().UTC().Truncate(time.Millisecond),
+		Timestamp:     momento.Truncate(time.Millisecond),
 	}
 	if err := s.repo.Salvar(ctx, registro); err != nil {
 		return domain.RegistroChat{}, err
@@ -148,6 +161,7 @@ func limparComando(cmd ports.RegistrarChat) ports.RegistrarChat {
 	cmd.Ferramenta = strings.TrimSpace(cmd.Ferramenta)
 	cmd.Unidade = strings.TrimSpace(cmd.Unidade)
 	cmd.EventID = strings.TrimSpace(cmd.EventID)
+	cmd.Timestamp = strings.TrimSpace(cmd.Timestamp)
 	return cmd
 }
 

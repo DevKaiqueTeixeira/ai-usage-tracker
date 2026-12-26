@@ -1,12 +1,13 @@
-// Package memoria é um adaptador de saída: um DAO que guarda os eventos na memória.
-// Serve para começar sem banco. O DAO do DynamoDB vai implementar a mesma porta
-// (ports.EventoRepositorio), e só o main.go muda para trocar um pelo outro.
+// Package memoria é um adaptador de saída: DAOs que guardam os dados na memória.
+// Servem para rodar `go run` sem banco e nos testes. Os DAOs do DynamoDB implementam
+// as mesmas portas, e só o main.go muda para trocar um pelo outro.
 package memoria
 
 import (
 	"context"
 	"sort"
 	"sync"
+	"time"
 
 	"ai-usage-tracker/api/internal/domain"
 	"ai-usage-tracker/api/internal/ports"
@@ -16,36 +17,42 @@ import (
 type EventoDAO struct {
 	mu      sync.RWMutex
 	eventos map[string][]domain.Evento
+	ids     map[string]bool // event_ids já gravados, para recusar duplicados
 }
 
 var _ ports.EventoRepositorio = (*EventoDAO)(nil)
 
 func NovoEventoDAO() *EventoDAO {
-	return &EventoDAO{eventos: map[string][]domain.Evento{}}
+	return &EventoDAO{eventos: map[string][]domain.Evento{}, ids: map[string]bool{}}
 }
 
-// Salvar grava o evento. Se o event_id já existir, substitui (como o PutItem do DynamoDB).
+// Salvar grava o evento. Um event_id repetido devolve domain.ErrEventoDuplicado.
 func (d *EventoDAO) Salvar(_ context.Context, evento domain.Evento) error {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 
-	lista := d.eventos[evento.DeveloperID]
-	for i, existente := range lista {
-		if existente.EventID == evento.EventID {
-			lista[i] = evento
-			return nil
-		}
+	if d.ids[evento.EventID] {
+		return domain.ErrEventoDuplicado
 	}
-	d.eventos[evento.DeveloperID] = append(lista, evento)
+	d.ids[evento.EventID] = true
+	d.eventos[evento.DeveloperID] = append(d.eventos[evento.DeveloperID], evento)
 	return nil
 }
 
-func (d *EventoDAO) ListarPorDeveloper(_ context.Context, developerID string, limite int) ([]domain.Evento, error) {
-	ordenados := d.copiaOrdenada(developerID)
-	if limite > 0 && len(ordenados) > limite {
-		ordenados = ordenados[:limite]
+// ListarPorDeveloper devolve uma página. A chave de cada evento é a mesma do DynamoDB
+// ("timestamp#event_id"), então o Proximo funciona igual nos dois DAOs.
+func (d *EventoDAO) ListarPorDeveloper(_ context.Context, developerID string, limite int, depoisDe string) (domain.PaginaEventos, error) {
+	var restantes []domain.Evento
+	for _, e := range d.copiaOrdenada(developerID) {
+		if depoisDe == "" || chave(e) < depoisDe {
+			restantes = append(restantes, e)
+		}
 	}
-	return ordenados, nil
+	if limite <= 0 || len(restantes) <= limite {
+		return domain.PaginaEventos{Eventos: restantes}, nil
+	}
+	pagina := restantes[:limite]
+	return domain.PaginaEventos{Eventos: pagina, Proximo: chave(pagina[limite-1])}, nil
 }
 
 func (d *EventoDAO) ListarPorDeveloperNoMes(_ context.Context, developerID, mes string) ([]domain.Evento, error) {
@@ -62,12 +69,17 @@ func (d *EventoDAO) Ping(context.Context) error {
 	return nil // a memória está sempre acessível
 }
 
-// copiaOrdenada devolve uma cópia, do mais recente para o mais antigo.
+// copiaOrdenada devolve uma cópia, do mais recente para o mais antigo (pela chave).
 func (d *EventoDAO) copiaOrdenada(developerID string) []domain.Evento {
 	d.mu.RLock()
 	copia := append([]domain.Evento(nil), d.eventos[developerID]...)
 	d.mu.RUnlock()
 
-	sort.Slice(copia, func(i, j int) bool { return copia[i].Timestamp.After(copia[j].Timestamp) })
+	sort.Slice(copia, func(i, j int) bool { return chave(copia[i]) > chave(copia[j]) })
 	return copia
+}
+
+// chave é a mesma sk do DynamoDB: o timestamp primeiro faz a ordem alfabética ser a cronológica.
+func chave(e domain.Evento) string {
+	return e.Timestamp.UTC().Format(time.RFC3339) + "#" + e.EventID
 }

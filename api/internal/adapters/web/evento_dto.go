@@ -1,6 +1,7 @@
 package web
 
 import (
+	"encoding/base64"
 	"strings"
 	"time"
 
@@ -78,8 +79,36 @@ type EventoResponse struct {
 	Timestamp   string  `json:"timestamp"`
 }
 
+// ListaEventosResponse é uma página de GET /developers/{id}/events.
+// next_token só aparece quando há mais eventos: é só mandar de volta em ?next_token=.
 type ListaEventosResponse struct {
-	Items []EventoResponse `json:"items"`
+	Items     []EventoResponse `json:"items"`
+	NextToken string           `json:"next_token,omitempty"`
+}
+
+// O next_token é a chave do último evento ("timestamp#event_id") em base64 para URL.
+// Quem chama não precisa saber o formato: só devolve o token como recebeu.
+func codificarToken(chave string) string {
+	if chave == "" {
+		return ""
+	}
+	return base64.RawURLEncoding.EncodeToString([]byte(chave))
+}
+
+// decodificarToken devolve a chave, ou ok=false se o token não veio desta API.
+func decodificarToken(token string) (chave string, ok bool) {
+	bruto, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		return "", false
+	}
+	momento, id, achou := strings.Cut(string(bruto), "#")
+	if !achou || id == "" {
+		return "", false
+	}
+	if _, err := time.Parse(time.RFC3339, momento); err != nil {
+		return "", false
+	}
+	return string(bruto), true
 }
 
 type TotaisFerramentaResponse struct {

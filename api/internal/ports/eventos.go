@@ -27,16 +27,19 @@ type EventoServico interface {
 	// Validar devolve todos os erros de regra da entrada (lista vazia = válida).
 	Validar(cmd RegistrarEvento) []domain.ErroCampo
 	Registrar(ctx context.Context, cmd RegistrarEvento) (domain.Evento, error)
-	ListarEventos(ctx context.Context, developerID string, limite int) ([]domain.Evento, error)
+	// ListarEventos devolve uma página. depoisDe vazio = do começo (os mais recentes).
+	ListarEventos(ctx context.Context, developerID string, limite int, depoisDe string) (domain.PaginaEventos, error)
 	Resumo(ctx context.Context, developerID, mes string) (domain.Resumo, error)
 	Saude(ctx context.Context) error
 }
 
 // EventoRepositorio é a porta de saída: onde os eventos ficam guardados (o DAO implementa).
 type EventoRepositorio interface {
+	// Salvar grava o evento. Se o event_id já existir, devolve domain.ErrEventoDuplicado.
 	Salvar(ctx context.Context, evento domain.Evento) error
-	// ListarPorDeveloper devolve os eventos do mais recente para o mais antigo, até o limite.
-	ListarPorDeveloper(ctx context.Context, developerID string, limite int) ([]domain.Evento, error)
+	// ListarPorDeveloper devolve uma página, do mais recente para o mais antigo, até o limite.
+	// depoisDe é o Proximo de uma página anterior ("timestamp#event_id"); vazio = do começo.
+	ListarPorDeveloper(ctx context.Context, developerID string, limite int, depoisDe string) (domain.PaginaEventos, error)
 	// ListarPorDeveloperNoMes devolve os eventos de um mês ("2026-12").
 	ListarPorDeveloperNoMes(ctx context.Context, developerID, mes string) ([]domain.Evento, error)
 	// Ping confirma que o armazenamento está acessível (usado no /health).

@@ -158,3 +158,62 @@ func TestCORSLiberaSoAOrigemConfigurada(t *testing.T) {
 		t.Fatal("origem não configurada não deveria ser liberada")
 	}
 }
+
+func TestEventoDuplicadoResponde409(t *testing.T) {
+	h := novoServidor()
+	if resp := requisitar(h, http.MethodPost, "/events", eventoDoCase); resp.Code != http.StatusCreated {
+		t.Fatalf("primeiro envio: status %d", resp.Code)
+	}
+
+	resp := requisitar(h, http.MethodPost, "/events", eventoDoCase)
+	if resp.Code != http.StatusConflict || !strings.Contains(resp.Body.String(), `"field":"event_id"`) {
+		t.Fatalf("segundo envio: status %d, corpo %s", resp.Code, resp.Body)
+	}
+
+	resumo := requisitar(h, http.MethodGet, "/developers/dev-123/summary?month=2026-12", "")
+	if !strings.Contains(resumo.Body.String(), `"total_events":1`) {
+		t.Fatalf("o duplicado contou no resumo: %s", resumo.Body)
+	}
+}
+
+func TestPaginacaoComNextToken(t *testing.T) {
+	h := novoServidor()
+	for i, dia := range []string{"01", "02", "03"} {
+		corpo := `{"event_id":"00000000-0000-4000-8000-00000000000` + string(rune('1'+i)) +
+			`","developer_id":"dev-123","tool":"copilot","quantity":1,"cost_usd":0.04,"timestamp":"2026-12-` + dia + `T10:00:00Z"}`
+		if resp := requisitar(h, http.MethodPost, "/events", corpo); resp.Code != http.StatusCreated {
+			t.Fatalf("gravar dia %s: %d %s", dia, resp.Code, resp.Body)
+		}
+	}
+
+	var pagina struct {
+		Items []struct {
+			Timestamp string `json:"timestamp"`
+		} `json:"items"`
+		NextToken string `json:"next_token"`
+	}
+	ler := func(caminho string) {
+		t.Helper()
+		resp := requisitar(h, http.MethodGet, caminho, "")
+		if resp.Code != http.StatusOK {
+			t.Fatalf("%s: status %d, corpo %s", caminho, resp.Code, resp.Body)
+		}
+		pagina.NextToken = ""
+		if err := json.Unmarshal(resp.Body.Bytes(), &pagina); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	ler("/developers/dev-123/events?limit=2")
+	if len(pagina.Items) != 2 || pagina.NextToken == "" {
+		t.Fatalf("primeira página: %+v", pagina)
+	}
+	ler("/developers/dev-123/events?limit=2&next_token=" + pagina.NextToken)
+	if len(pagina.Items) != 1 || pagina.Items[0].Timestamp != "2026-12-01T10:00:00Z" || pagina.NextToken != "" {
+		t.Fatalf("segunda página: %+v", pagina)
+	}
+
+	if resp := requisitar(h, http.MethodGet, "/developers/dev-123/events?next_token=lixo", ""); resp.Code != http.StatusBadRequest {
+		t.Fatalf("token inválido deveria dar 400, deu %d", resp.Code)
+	}
+}

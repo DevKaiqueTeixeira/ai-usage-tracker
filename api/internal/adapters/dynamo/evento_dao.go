@@ -11,10 +11,19 @@
 // única Query cada, sem varrer a tabela:
 //   - eventos recentes: Query no developer_id, de trás para frente (ScanIndexForward=false)
 //   - eventos do mês:   Query no developer_id com begins_with(sk, "2026-12")
+//
+// Evento duplicado: a chave da tabela não impede o mesmo event_id com outro timestamp.
+// Por isso existe uma segunda tabela, event_ids (só a chave event_id). Cada gravação é
+// uma transação com dois Puts: o do event_id só passa se ele ainda não existir
+// (attribute_not_exists). Se já existir, a transação inteira é cancelada e nada é gravado.
+//
+// Paginação: a Query pede limite+1 itens. Se vier o item a mais, existe próxima página,
+// e o Proximo é a sk do último item devolvido (vira o ExclusiveStartKey da próxima Query).
 package dynamo
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -29,14 +38,15 @@ import (
 
 // EventoDAO lê e grava eventos numa tabela do DynamoDB.
 type EventoDAO struct {
-	cliente *dynamodb.Client
-	tabela  string
+	cliente   *dynamodb.Client
+	tabela    string
+	tabelaIDs string // event_ids: garante que cada event_id é gravado uma vez só
 }
 
 var _ ports.EventoRepositorio = (*EventoDAO)(nil)
 
-func NovoEventoDAO(cliente *dynamodb.Client, tabela string) *EventoDAO {
-	return &EventoDAO{cliente: cliente, tabela: tabela}
+func NovoEventoDAO(cliente *dynamodb.Client, tabela, tabelaIDs string) *EventoDAO {
+	return &EventoDAO{cliente: cliente, tabela: tabela, tabelaIDs: tabelaIDs}
 }
 
 // item é o formato do evento dentro da tabela.
@@ -50,34 +60,65 @@ type item struct {
 	Timestamp   string  `dynamodbav:"timestamp"`
 }
 
-// Salvar grava o evento (PutItem). O mesmo event_id no mesmo instante substitui o anterior.
+// Salvar grava o evento e reserva o event_id na mesma transação.
+// Se o event_id já existir, nada é gravado e volta domain.ErrEventoDuplicado.
 func (d *EventoDAO) Salvar(ctx context.Context, evento domain.Evento) error {
 	atributos, err := attributevalue.MarshalMap(paraItem(evento))
 	if err != nil {
 		return fmt.Errorf("converter evento: %w", err)
 	}
-	_, err = d.cliente.PutItem(ctx, &dynamodb.PutItemInput{
-		TableName: aws.String(d.tabela),
-		Item:      atributos,
+	_, err = d.cliente.TransactWriteItems(ctx, &dynamodb.TransactWriteItemsInput{
+		TransactItems: []types.TransactWriteItem{
+			{Put: &types.Put{
+				TableName:           aws.String(d.tabelaIDs),
+				Item:                map[string]types.AttributeValue{"event_id": &types.AttributeValueMemberS{Value: evento.EventID}},
+				ConditionExpression: aws.String("attribute_not_exists(event_id)"),
+			}},
+			{Put: &types.Put{TableName: aws.String(d.tabela), Item: atributos}},
+		},
 	})
+	var cancelada *types.TransactionCanceledException
+	if errors.As(err, &cancelada) {
+		for _, motivo := range cancelada.CancellationReasons {
+			if aws.ToString(motivo.Code) == "ConditionalCheckFailed" {
+				return domain.ErrEventoDuplicado
+			}
+		}
+	}
 	return err
 }
 
-// ListarPorDeveloper devolve os eventos mais recentes, até o limite.
-func (d *EventoDAO) ListarPorDeveloper(ctx context.Context, developerID string, limite int) ([]domain.Evento, error) {
-	resposta, err := d.cliente.Query(ctx, &dynamodb.QueryInput{
+// ListarPorDeveloper devolve uma página dos eventos mais recentes.
+func (d *EventoDAO) ListarPorDeveloper(ctx context.Context, developerID string, limite int, depoisDe string) (domain.PaginaEventos, error) {
+	entrada := &dynamodb.QueryInput{
 		TableName:              aws.String(d.tabela),
 		KeyConditionExpression: aws.String("developer_id = :dev"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
 			":dev": &types.AttributeValueMemberS{Value: developerID},
 		},
-		ScanIndexForward: aws.Bool(false), // do mais recente para o mais antigo
-		Limit:            aws.Int32(int32(limite)),
-	})
-	if err != nil {
-		return nil, err
+		ScanIndexForward: aws.Bool(false),              // do mais recente para o mais antigo
+		Limit:            aws.Int32(int32(limite + 1)), // um a mais, para saber se há próxima página
 	}
-	return paraEventos(resposta.Items)
+	if depoisDe != "" {
+		entrada.ExclusiveStartKey = map[string]types.AttributeValue{
+			"developer_id": &types.AttributeValueMemberS{Value: developerID},
+			"sk":           &types.AttributeValueMemberS{Value: depoisDe},
+		}
+	}
+
+	resposta, err := d.cliente.Query(ctx, entrada)
+	if err != nil {
+		return domain.PaginaEventos{}, err
+	}
+	eventos, err := paraEventos(resposta.Items)
+	if err != nil {
+		return domain.PaginaEventos{}, err
+	}
+	if len(eventos) <= limite {
+		return domain.PaginaEventos{Eventos: eventos}, nil
+	}
+	pagina := eventos[:limite]
+	return domain.PaginaEventos{Eventos: pagina, Proximo: paraItem(pagina[limite-1]).SK}, nil
 }
 
 // ListarPorDeveloperNoMes devolve todos os eventos do mês. Usa paginação, porque o

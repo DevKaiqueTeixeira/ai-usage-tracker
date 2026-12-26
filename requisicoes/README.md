@@ -9,7 +9,8 @@ A API precisa estar no ar (`docker compose up -d`). Todas usam `http://localhost
 | `saude/` | `verificar-api.http` | `GET /health` |
 | `eventos/` | `registrar-evento.http` | `POST /events` |
 | | `registrar-evento-invalido.http` | `POST /events` com erros (400) |
-| | `listar-eventos.http` | `GET /developers/{id}/events` |
+| | `registrar-evento-duplicado.http` | `POST /events` com `event_id` repetido (409) |
+| | `listar-eventos.http` | `GET /developers/{id}/events`, com a próxima página pelo `next_token` |
 | | `resumo-do-mes.http` | `GET /developers/{id}/summary` |
 | `programadores/` | `listar.http` | `GET /developers` |
 | | `buscar.http` | `GET /developers/{id}` |

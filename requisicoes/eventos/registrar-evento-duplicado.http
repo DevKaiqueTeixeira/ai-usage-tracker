@@ -1,0 +1,15 @@
+@api = http://localhost:8080
+
+### Evento repetido (409): o seed já gravou este event_id.
+# Mesmo com outra data e outro custo, a API não grava de novo nem conta no resumo.
+POST {{api}}/events
+Content-Type: application/json
+
+{
+  "event_id": "00000000-0000-4000-8000-000000000001",
+  "developer_id": "dev-123",
+  "tool": "devin",
+  "quantity": 99,
+  "cost_usd": 999,
+  "timestamp": "2026-12-23T10:00:00Z"
+}

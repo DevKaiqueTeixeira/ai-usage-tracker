@@ -1,7 +1,9 @@
 <!-- Eventos mais recentes. Lógica: ts/lista-eventos.ts | Estilos: css/consumo.css -->
 <section class="secao" aria-labelledby="titulo-eventos">
   <h2 id="titulo-eventos" class="secao-titulo">Eventos recentes</h2>
-  <p class="secao-legenda">Os {{ eventos().length }} mais recentes, de qualquer mês.</p>
+  <p class="secao-legenda">
+    {{ eventos().length === 1 ? 'O mais recente' : 'Os ' + eventos().length + ' mais recentes' }}, de qualquer mês.
+  </p>
 
   <div class="tabela-rolagem">
     <table class="tabela">
@@ -27,4 +29,14 @@
       </tbody>
     </table>
   </div>
+
+  <!-- Paginação: a API manda um next_token quando há mais eventos -->
+  @if (erroMais()) {
+    <p class="mais-erro" role="alert">{{ erroMais() }}</p>
+  }
+  @if (temMais()) {
+    <button type="button" class="botao botao-secundario botao-mais" [disabled]="carregandoMais()" (click)="carregarMais.emit()">
+      {{ carregandoMais() ? 'Carregando…' : 'Carregar mais' }}
+    </button>
+  }
 </section>

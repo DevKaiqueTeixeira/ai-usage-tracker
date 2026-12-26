@@ -105,6 +105,8 @@ export interface Summary {
 /** Resposta de GET /developers/{id}/events?limit=N. */
 export interface EventsResponse {
   items: UsageEvent[];
+  /** Só vem quando há mais eventos: mande de volta em ?next_token= para a próxima página. */
+  next_token?: string;
 }
 
 // ---------- Programadores e logs do chat (endpoints extras da API) ----------

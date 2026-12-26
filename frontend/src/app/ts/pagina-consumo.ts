@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { Subscription, forkJoin } from 'rxjs';
 
 import { CardsResumo } from './cards-resumo';
-import { ConsumoService } from './services/consumo.service';
+import { ConsumoService, LIMITE_EVENTOS } from './services/consumo.service';
 import { descreverErroApi } from './services/erros-api';
 import { ProgramadoresService } from './services/programadores.service';
 import { formatarMes, mesAtual } from './formatacao';
@@ -42,6 +42,11 @@ export class PaginaConsumo {
   protected readonly estado = signal<EstadoTela>('carregando');
   protected readonly resumo = signal<Summary | null>(null);
   protected readonly eventos = signal<UsageEvent[]>([]);
+  /** next_token da última página: vazio = não há mais eventos. */
+  protected readonly proximo = signal('');
+  protected readonly carregandoMais = signal(false);
+  protected readonly erroMais = signal('');
+  private buscaMais?: Subscription;
   protected readonly mensagemErro = signal('');
   /** O que foi consultado, para os textos não mudarem enquanto a pessoa digita. */
   protected readonly consultado = signal({ developerId: '', mes: '' });
@@ -53,7 +58,10 @@ export class PaginaConsumo {
   protected readonly formatarMes = formatarMes;
 
   constructor() {
-    inject(DestroyRef).onDestroy(() => this.busca?.unsubscribe());
+    inject(DestroyRef).onDestroy(() => {
+      this.busca?.unsubscribe();
+      this.buscaMais?.unsubscribe();
+    });
     this.consultar();
     this.carregarProgramadores();
   }
@@ -81,6 +89,9 @@ export class PaginaConsumo {
     if (!developerId || !mes) return;
 
     this.busca?.unsubscribe();
+    this.buscaMais?.unsubscribe();
+    this.carregandoMais.set(false);
+    this.erroMais.set('');
     this.consultado.set({ developerId, mes });
     this.estado.set('carregando');
 
@@ -91,11 +102,13 @@ export class PaginaConsumo {
       next: ({ resumo, eventos }) => {
         this.resumo.set(resumo);
         this.eventos.set(eventos.items);
+        this.proximo.set(eventos.next_token ?? '');
         this.estado.set(resumo.total_events === 0 ? 'vazio' : 'pronto');
       },
       error: (erro: HttpErrorResponse) => {
         this.resumo.set(null);
         this.eventos.set([]);
+        this.proximo.set('');
         // 404 = developer sem dados: não é falha, é o estado vazio.
         if (erro.status === 404) {
           this.estado.set('vazio');
@@ -105,5 +118,27 @@ export class PaginaConsumo {
         this.estado.set('erro');
       },
     });
+  }
+
+  /** Botão "Carregar mais": busca a próxima página e junta no fim da lista. */
+  protected carregarMais(): void {
+    const proximo = this.proximo();
+    if (!proximo || this.carregandoMais()) return;
+
+    this.carregandoMais.set(true);
+    this.erroMais.set('');
+    this.buscaMais = this.consumoService
+      .buscarEventos(this.consultado().developerId, LIMITE_EVENTOS, proximo)
+      .subscribe({
+        next: (pagina) => {
+          this.eventos.update((atuais) => [...atuais, ...pagina.items]);
+          this.proximo.set(pagina.next_token ?? '');
+          this.carregandoMais.set(false);
+        },
+        error: (erro: HttpErrorResponse) => {
+          this.erroMais.set(descreverErroApi(erro));
+          this.carregandoMais.set(false);
+        },
+      });
   }
 }

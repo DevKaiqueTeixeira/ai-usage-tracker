@@ -277,3 +277,16 @@
   height: 100%;
   background: var(--color-violeta);
 }
+
+/* Paginação dos eventos recentes */
+.botao-mais {
+  display: block;
+  margin: 1rem auto 0;
+}
+
+.mais-erro {
+  margin-top: 0.75rem;
+  font-size: 14px;
+  color: #b91c1c;
+  text-align: center;
+}

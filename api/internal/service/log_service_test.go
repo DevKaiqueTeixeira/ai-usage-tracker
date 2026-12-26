@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -39,6 +40,26 @@ func TestRegistrarLogGuardaONomeEOHorarioDaAPI(t *testing.T) {
 	}
 	if !registro.Timestamp.Equal(horaFixa) || registro.ID == "" {
 		t.Fatalf("registro = %+v", registro)
+	}
+}
+
+func TestRegistrarLogAceitaTimestampDoPassadoERecusaFuturo(t *testing.T) {
+	s := novoLogService(func() time.Time { return horaFixa })
+
+	passado := mensagemValida()
+	passado.Timestamp = "2026-11-14T15:00:00Z"
+	registro, err := s.Registrar(context.Background(), passado)
+	if err != nil || registro.Timestamp.Format(time.RFC3339) != "2026-11-14T15:00:00Z" {
+		t.Fatalf("timestamp do passado: %+v, %v", registro, err)
+	}
+
+	for _, ruim := range []string{"2099-01-01T00:00:00Z", "ontem"} {
+		cmd := mensagemValida()
+		cmd.Timestamp = ruim
+		var validacao *domain.ErroValidacao
+		if _, err := s.Registrar(context.Background(), cmd); !errors.As(err, &validacao) || validacao.Erros[0].Campo != "timestamp" {
+			t.Fatalf("timestamp %q deveria ser recusado, veio %v", ruim, err)
+		}
 	}
 }
 

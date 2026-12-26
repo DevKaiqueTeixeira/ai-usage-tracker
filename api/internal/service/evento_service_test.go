@@ -100,7 +100,7 @@ func TestRegistrarNaoGravaEventoInvalido(t *testing.T) {
 	if !errors.As(err, &validacao) {
 		t.Fatalf("esperava ErroValidacao, veio %v", err)
 	}
-	if _, err := s.ListarEventos(context.Background(), "dev-123", 0); !errors.Is(err, domain.ErrNaoEncontrado) {
+	if _, err := s.ListarEventos(context.Background(), "dev-123", 0, ""); !errors.Is(err, domain.ErrNaoEncontrado) {
 		t.Fatalf("o evento inválido não deveria ter sido gravado (erro = %v)", err)
 	}
 }
@@ -203,16 +203,67 @@ func TestListarEventosDoMaisRecenteComLimite(t *testing.T) {
 		evento("3", "devin", 1, 1, "2026-12-02T10:00:00Z"),
 	)
 
-	eventos, err := s.ListarEventos(context.Background(), "dev-123", 2)
+	pagina, err := s.ListarEventos(context.Background(), "dev-123", 2, "")
 	if err != nil {
 		t.Fatal(err)
 	}
+	eventos := pagina.Eventos
 	if len(eventos) != 2 || eventos[0].Timestamp.Day() != 3 || eventos[1].Timestamp.Day() != 2 {
 		t.Fatalf("eventos = %+v", eventos)
 	}
 
 	var validacao *domain.ErroValidacao
-	if _, err := s.ListarEventos(context.Background(), "dev-123", 101); !errors.As(err, &validacao) {
+	if _, err := s.ListarEventos(context.Background(), "dev-123", 101, ""); !errors.As(err, &validacao) {
 		t.Fatalf("limit=101 deveria ser erro de validação, veio %v", err)
+	}
+}
+
+func TestListarEventosEmPaginas(t *testing.T) {
+	s := novoService()
+	registrar(t, s,
+		evento("1", "devin", 1, 1, "2026-12-01T10:00:00Z"),
+		evento("2", "devin", 1, 1, "2026-12-02T10:00:00Z"),
+		evento("3", "devin", 1, 1, "2026-12-03T10:00:00Z"),
+	)
+	ctx := context.Background()
+
+	primeira, err := s.ListarEventos(ctx, "dev-123", 2, "")
+	if err != nil || len(primeira.Eventos) != 2 || primeira.Proximo == "" {
+		t.Fatalf("primeira página: %+v, %v", primeira, err)
+	}
+	segunda, err := s.ListarEventos(ctx, "dev-123", 2, primeira.Proximo)
+	if err != nil || len(segunda.Eventos) != 1 || segunda.Eventos[0].Timestamp.Day() != 1 {
+		t.Fatalf("segunda página: %+v, %v", segunda, err)
+	}
+	if segunda.Proximo != "" {
+		t.Fatalf("a última página não deveria ter próximo, veio %q", segunda.Proximo)
+	}
+
+	// Exatamente o limite: não pode sobrar um "carregar mais" que traz página vazia.
+	exata, _ := s.ListarEventos(ctx, "dev-123", 3, "")
+	if exata.Proximo != "" {
+		t.Fatalf("com 3 eventos e limite 3 não há próxima página, veio %q", exata.Proximo)
+	}
+}
+
+func TestEventoDuplicadoNaoGravaNemContaDuasVezes(t *testing.T) {
+	s := novoService()
+	ctx := context.Background()
+	original := evento("1", "devin", 2, 4.50, "2026-12-10T10:00:00Z")
+	registrar(t, s, original)
+
+	repetido := original
+	repetido.Timestamp = "2026-12-11T10:00:00Z" // mesmo event_id, outro horário
+	repetido.CostUSD = 99
+	if _, err := s.Registrar(ctx, repetido); !errors.Is(err, domain.ErrEventoDuplicado) {
+		t.Fatalf("esperava ErrEventoDuplicado, veio %v", err)
+	}
+
+	resumo, err := s.Resumo(ctx, "dev-123", "2026-12")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if resumo.TotalEvents != 1 || resumo.TotalCostUSD != 4.50 {
+		t.Fatalf("o duplicado entrou no resumo: %+v", resumo)
 	}
 }

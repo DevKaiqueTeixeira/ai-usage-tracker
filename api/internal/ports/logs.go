@@ -18,6 +18,9 @@ type RegistrarChat struct {
 	Unidade     string
 	CustoUSD    float64
 	EventID     string
+	// Timestamp é opcional (ISO-8601, não pode estar no futuro). Vazio = agora.
+	// Existe para o seed gravar logs com a mesma data dos eventos de exemplo.
+	Timestamp string
 }
 
 // LogServico é a porta de entrada dos logs do chat.

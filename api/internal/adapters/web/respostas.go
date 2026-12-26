@@ -43,6 +43,10 @@ func responderErro(w http.ResponseWriter, r *http.Request, log *slog.Logger, err
 		responderJSON(w, http.StatusNotFound, MensagemResponse{Message: "developer sem dados"})
 	case errors.Is(err, domain.ErrProgramadorNaoEncontrado):
 		responderJSON(w, http.StatusNotFound, MensagemResponse{Message: domain.ErrProgramadorNaoEncontrado.Error()})
+	case errors.Is(err, domain.ErrEventoDuplicado):
+		responderJSON(w, http.StatusConflict, novoErrosResponse([]domain.ErroCampo{
+			{Campo: "event_id", Mensagem: "já foi registrado: o evento não foi gravado de novo"},
+		}))
 	case errors.Is(err, domain.ErrProgramadorJaExiste):
 		responderJSON(w, http.StatusConflict, novoErrosResponse([]domain.ErroCampo{
 			{Campo: "developer_id", Mensagem: "já existe um programador com esse ID"},

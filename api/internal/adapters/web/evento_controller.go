@@ -57,7 +57,7 @@ func (c *EventoController) criarEvento(w http.ResponseWriter, r *http.Request) {
 	responderJSON(w, http.StatusCreated, novoEventoResponse(evento))
 }
 
-// GET /developers/{developer_id}/events?limit=20
+// GET /developers/{developer_id}/events?limit=20&next_token=...
 func (c *EventoController) listarEventos(w http.ResponseWriter, r *http.Request) {
 	limite := 0 // 0 = padrão do service
 	if texto := r.URL.Query().Get("limit"); texto != "" {
@@ -74,14 +74,29 @@ func (c *EventoController) listarEventos(w http.ResponseWriter, r *http.Request)
 		limite = numero
 	}
 
-	eventos, err := c.servico.ListarEventos(r.Context(), r.PathValue("developer_id"), limite)
+	depoisDe := ""
+	if token := r.URL.Query().Get("next_token"); token != "" {
+		chave, ok := decodificarToken(token)
+		if !ok {
+			responderJSON(w, http.StatusBadRequest, novoErrosResponse([]domain.ErroCampo{
+				{Campo: "next_token", Mensagem: "inválido: use o next_token devolvido pela página anterior"},
+			}))
+			return
+		}
+		depoisDe = chave
+	}
+
+	pagina, err := c.servico.ListarEventos(r.Context(), r.PathValue("developer_id"), limite, depoisDe)
 	if err != nil {
 		c.responderErro(w, r, err)
 		return
 	}
 
-	resposta := ListaEventosResponse{Items: make([]EventoResponse, len(eventos))}
-	for i, e := range eventos {
+	resposta := ListaEventosResponse{
+		Items:     make([]EventoResponse, len(pagina.Eventos)),
+		NextToken: codificarToken(pagina.Proximo),
+	}
+	for i, e := range pagina.Eventos {
 		resposta.Items[i] = novoEventoResponse(e)
 	}
 	responderJSON(w, http.StatusOK, resposta)

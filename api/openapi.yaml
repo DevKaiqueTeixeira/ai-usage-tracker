@@ -1,0 +1,382 @@
+openapi: 3.0.3
+info:
+  title: AI Usage Tracker API
+  version: 1.0.0
+  description: |
+    API em Go do case técnico. Recebe eventos de consumo de ferramentas de IA (Devin, Copilot e
+    Bedrock), valida, grava no DynamoDB (LocalStack) e responde às consultas do frontend.
+
+    - **Eventos** (pedidos no case): `POST /events`, `GET /developers/{id}/events`,
+      `GET /developers/{id}/summary` e `GET /health`.
+    - **Programadores** e **logs do chat**: extras, usados pelas telas Cadastrar programadores,
+      Chat e Logs.
+
+    Erros de validação sempre voltam juntos, no formato `{"errors": [{"field", "message"}]}`.
+    Visualize em http://localhost:8002 (Swagger UI do docker compose).
+servers:
+  - url: http://localhost:8080
+    description: docker compose up
+tags:
+  - name: Eventos
+    description: Endpoints pedidos no case
+  - name: Programadores
+    description: CRUD do cadastro (extra)
+  - name: Logs
+    description: Mensagens enviadas no chat (extra)
+
+paths:
+  /events:
+    post:
+      tags: [Eventos]
+      summary: Grava um evento de consumo
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Evento' }
+      responses:
+        '201':
+          description: Evento gravado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Evento' }
+        '400':
+          description: Evento inválido. Volta a lista com **todos** os erros, não só o primeiro.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+              example:
+                errors:
+                  - { field: tool, message: 'deve ser um de: devin, copilot, bedrock' }
+                  - { field: quantity, message: deve ser maior que 0 }
+        '409':
+          description: O `event_id` já foi gravado antes. Nada é gravado nem conta de novo no resumo.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+        '413': { $ref: '#/components/responses/CorpoGrande' }
+
+  /developers/{developer_id}/events:
+    get:
+      tags: [Eventos]
+      summary: Eventos de uma pessoa, do mais recente para o mais antigo
+      parameters:
+        - $ref: '#/components/parameters/DeveloperID'
+        - name: limit
+          in: query
+          description: Quantos eventos por página (padrão 20, máximo 100)
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        - name: next_token
+          in: query
+          description: O `next_token` da página anterior, para pedir a próxima
+          schema: { type: string }
+      responses:
+        '200':
+          description: Uma página de eventos. `next_token` só vem quando há mais.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Evento' }
+                  next_token: { type: string }
+        '400':
+          description: '`limit` fora de 1 a 100 ou `next_token` inválido'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+        '404': { $ref: '#/components/responses/SemDados' }
+
+  /developers/{developer_id}/summary:
+    get:
+      tags: [Eventos]
+      summary: Resumo do consumo no mês
+      parameters:
+        - $ref: '#/components/parameters/DeveloperID'
+        - name: month
+          in: query
+          description: Mês no formato YYYY-MM. Sem ele, usa o mês atual.
+          schema: { type: string, example: 2026-12 }
+      responses:
+        '200':
+          description: Totais do mês. Um mês sem eventos volta com zeros.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Resumo' }
+        '400':
+          description: '`month` fora do formato (ex.: `month=abc`)'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+        '404': { $ref: '#/components/responses/SemDados' }
+
+  /health:
+    get:
+      tags: [Eventos]
+      summary: A API está no ar e acessa o DynamoDB
+      responses:
+        '200':
+          description: Tudo certo
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mensagem' }
+        '503':
+          description: O DynamoDB não respondeu
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mensagem' }
+
+  /developers:
+    get:
+      tags: [Programadores]
+      summary: Lista os programadores em ordem alfabética
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Programador' }
+    post:
+      tags: [Programadores]
+      summary: Cadastra um programador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Programador' }
+      responses:
+        '201':
+          description: Cadastrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Programador' }
+        '400':
+          description: ID ou nome inválidos (todos os erros juntos)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+        '409':
+          description: Já existe um programador com esse ID
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+
+  /developers/{developer_id}:
+    parameters:
+      - $ref: '#/components/parameters/DeveloperID'
+    get:
+      tags: [Programadores]
+      summary: Busca um programador
+      responses:
+        '200':
+          description: Encontrado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Programador' }
+        '404': { $ref: '#/components/responses/ProgramadorNaoEncontrado' }
+    put:
+      tags: [Programadores]
+      summary: Troca o nome (o ID não muda, porque está gravado nos eventos e logs)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string, example: Kaique de Lima }
+      responses:
+        '200':
+          description: Atualizado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Programador' }
+        '400':
+          description: Nome inválido
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+        '404': { $ref: '#/components/responses/ProgramadorNaoEncontrado' }
+    delete:
+      tags: [Programadores]
+      summary: Exclui o cadastro (os eventos e logs da pessoa continuam guardados)
+      responses:
+        '204': { description: Excluído }
+        '404': { $ref: '#/components/responses/ProgramadorNaoEncontrado' }
+
+  /logs:
+    post:
+      tags: [Logs]
+      summary: Grava uma mensagem do chat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/NovoLog' }
+      responses:
+        '201':
+          description: Gravado, com o nome do programador no momento do envio
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Log' }
+        '400':
+          description: Dados inválidos ou programador não cadastrado (todos os erros juntos)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+    get:
+      tags: [Logs]
+      summary: Mensagens, da mais recente para a mais antiga
+      parameters:
+        - name: developer_id
+          in: query
+          description: Só de um programador. Sem ele, de todo mundo.
+          schema: { type: string }
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 200, default: 50 }
+      responses:
+        '200':
+          description: Lista
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Log' }
+        '400':
+          description: '`limit` fora de 1 a 200'
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Erros' }
+
+components:
+  parameters:
+    DeveloperID:
+      name: developer_id
+      in: path
+      required: true
+      schema: { type: string, example: dev-123 }
+
+  responses:
+    SemDados:
+      description: A pessoa não tem nenhum evento
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Mensagem' }
+    ProgramadorNaoEncontrado:
+      description: Programador não encontrado
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Mensagem' }
+    CorpoGrande:
+      description: Corpo da requisição acima de 1 MB
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Erros' }
+
+  schemas:
+    Evento:
+      type: object
+      required: [event_id, developer_id, tool, quantity, cost_usd, timestamp]
+      properties:
+        event_id: { type: string, format: uuid, example: 8f14e45f-ceea-4c6a-a1b2-3d4e5f6a7b8c }
+        developer_id: { type: string, example: dev-123 }
+        tool:
+          type: string
+          enum: [devin, copilot, bedrock]
+          description: 'Unidade da quantidade: devin = ACUs, copilot = requisições, bedrock = tokens'
+        quantity: { type: number, exclusiveMinimum: true, minimum: 0, example: 12.5 }
+        cost_usd: { type: number, minimum: 0, example: 28.13 }
+        timestamp:
+          type: string
+          format: date-time
+          description: ISO-8601, não pode estar no futuro
+          example: '2026-12-15T10:30:00Z'
+
+    Resumo:
+      type: object
+      properties:
+        developer_id: { type: string, example: dev-123 }
+        month: { type: string, example: 2026-12 }
+        total_cost_usd: { type: number, example: 182.4 }
+        total_events: { type: integer, example: 57 }
+        by_tool:
+          type: object
+          additionalProperties:
+            type: object
+            properties:
+              quantity: { type: number }
+              cost_usd: { type: number }
+              events: { type: integer }
+          example:
+            devin: { quantity: 40.5, cost_usd: 91.12, events: 12 }
+        last_activity:
+          type: string
+          format: date-time
+          nullable: true
+          description: Evento mais recente do mês; null se o mês não tiver eventos
+
+    Programador:
+      type: object
+      required: [developer_id, name]
+      properties:
+        developer_id:
+          type: string
+          description: Letras minúsculas, números e hífen, até 50 caracteres
+          example: dev-123
+        name: { type: string, description: De 2 a 100 caracteres, example: Kaique de Lima }
+
+    NovoLog:
+      type: object
+      required: [developer_id, ai, level, prompt, status]
+      properties:
+        developer_id: { type: string, description: Precisa estar cadastrado, example: dev-123 }
+        ai: { type: string, example: Claude }
+        level: { type: string, enum: [baixo, medio, alto] }
+        prompt: { type: string, maxLength: 4000, example: Explique a modelagem do DynamoDB }
+        status: { type: string, enum: [success, error] }
+        tool: { type: string, enum: [devin, copilot, bedrock] }
+        quantity: { type: number, minimum: 0 }
+        unit: { type: string, example: tokens }
+        cost_usd: { type: number, minimum: 0 }
+        event_id: { type: string, format: uuid, description: O evento gerado por esta mensagem }
+        timestamp:
+          type: string
+          format: date-time
+          description: Opcional (o seed usa para datar os exemplos). Sem ele, a API usa a hora atual.
+
+    Log:
+      allOf:
+        - $ref: '#/components/schemas/NovoLog'
+        - type: object
+          properties:
+            log_id: { type: string, format: uuid }
+            developer_name: { type: string, description: Nome do programador no momento do envio }
+
+    Erros:
+      type: object
+      properties:
+        errors:
+          type: array
+          items:
+            type: object
+            properties:
+              field: { type: string }
+              message: { type: string }
+
+    Mensagem:
+      type: object
+      properties:
+        message: { type: string }

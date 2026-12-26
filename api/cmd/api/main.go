@@ -3,10 +3,13 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 	"time"
 
 	"ai-usage-tracker/api/internal/adapters/dynamo"
@@ -53,16 +56,43 @@ func main() {
 	web.NovoLogController(service.NovoLogService(repos.logs, repos.programadores, time.Now), log).Rotas(mux)
 	handler := web.Log(log)(web.CORS(origens)(mux))
 
+	// Timeouts: uma conexão lenta ou parada não prende o servidor para sempre.
 	servidor := &http.Server{
 		Addr:              ":" + porta,
 		Handler:           handler,
 		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       10 * time.Second,
+		WriteTimeout:      15 * time.Second,
+		IdleTimeout:       60 * time.Second,
 	}
 
-	log.Info("API no ar", "porta", porta, "cors_origens", origens)
-	if err := servidor.ListenAndServe(); err != nil {
-		log.Error("servidor parou", "erro", err)
-		os.Exit(1)
+	// Graceful shutdown: o `docker compose down` (ou Ctrl+C) manda SIGTERM/SIGINT.
+	// Em vez de cair na hora, a API para de aceitar conexões novas e espera até 10 s
+	// as requisições em andamento terminarem.
+	sinal, pararDeOuvir := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer pararDeOuvir()
+
+	erroServidor := make(chan error, 1)
+	go func() {
+		log.Info("API no ar", "porta", porta, "cors_origens", origens)
+		erroServidor <- servidor.ListenAndServe()
+	}()
+
+	select {
+	case err := <-erroServidor:
+		if !errors.Is(err, http.ErrServerClosed) {
+			log.Error("servidor parou", "erro", err)
+			os.Exit(1)
+		}
+	case <-sinal.Done():
+		log.Info("desligando: esperando as requisições em andamento")
+		prazo, cancelar := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancelar()
+		if err := servidor.Shutdown(prazo); err != nil {
+			log.Error("desligamento forçado", "erro", err)
+			os.Exit(1)
+		}
+		log.Info("API desligada")
 	}
 }
 
@@ -93,13 +123,14 @@ func novosRepositorios(log *slog.Logger) (repositorios, error) {
 	}
 
 	tabelaEventos := variavel("DYNAMODB_TABLE", "usage_events")
+	tabelaIDs := variavel("DYNAMODB_TABLE_EVENT_IDS", "event_ids")
 	tabelaProgramadores := variavel("DYNAMODB_TABLE_DEVELOPERS", "developers")
 	tabelaLogs := variavel("DYNAMODB_TABLE_LOGS", "chat_logs")
 	log.Info("usando DynamoDB", "endpoint", endpoint,
-		"tabela_eventos", tabelaEventos, "tabela_programadores", tabelaProgramadores, "tabela_logs", tabelaLogs)
+		"tabela_eventos", tabelaEventos, "tabela_event_ids", tabelaIDs, "tabela_programadores", tabelaProgramadores, "tabela_logs", tabelaLogs)
 
 	return repositorios{
-		eventos:       dynamo.NovoEventoDAO(cliente, tabelaEventos),
+		eventos:       dynamo.NovoEventoDAO(cliente, tabelaEventos, tabelaIDs),
 		programadores: dynamo.NovoProgramadorDAO(cliente, tabelaProgramadores),
 		logs:          dynamo.NovoLogDAO(cliente, tabelaLogs),
 	}, nil

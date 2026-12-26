@@ -3,10 +3,12 @@
 #   localstack  → "AWS de mentira" com o DynamoDB      http://localhost:4566
 #   api         → API em Go                            http://localhost:8080
 #   frontend    → Angular servido pelo nginx           http://localhost:4200
+#   seed        → grava os dados de exemplo pela API e termina (roda o scripts/seed.sh)
 #   dynamo-ui   → tela para ver as tabelas do DynamoDB http://localhost:8001
+#   swagger     → documentação da API (api/openapi.yaml) http://localhost:8002
 #                 (extra, não pedido no case; aparece na aba "Tabela" do front)
 #
-# Ordem: o LocalStack sobe e cria as 3 tabelas (usage_events, developers e
+# Ordem: o LocalStack sobe e cria as 4 tabelas (usage_events, event_ids, developers e
 # chat_logs); só quando elas existem (healthcheck) a API sobe; o frontend vem depois.
 #
 # Limpar o banco: docker compose restart localstack
@@ -39,12 +41,14 @@ services:
       PORT: "8080"
       DYNAMODB_ENDPOINT: http://localstack:4566
       DYNAMODB_TABLE: usage_events
+      DYNAMODB_TABLE_EVENT_IDS: event_ids
       DYNAMODB_TABLE_DEVELOPERS: developers
       DYNAMODB_TABLE_LOGS: chat_logs
       AWS_REGION: us-east-1
       AWS_ACCESS_KEY_ID: test
       AWS_SECRET_ACCESS_KEY: test
-      CORS_ORIGINS: http://localhost:4200
+      # O Swagger (:8002) também chama a API pelo navegador, no "Try it out".
+      CORS_ORIGINS: http://localhost:4200,http://localhost:8002
     depends_on:
       localstack:
         condition: service_healthy
@@ -55,6 +59,19 @@ services:
       - "4200:80"
     depends_on:
       - api
+
+  # Dados de exemplo: roda o scripts/seed.sh uma vez, pela API, e termina.
+  # Assim, ao abrir o front, Consumo e Logs já têm o que mostrar.
+  seed:
+    image: curlimages/curl:8.11.1
+    entrypoint: ["sh", "/seed.sh"]
+    environment:
+      API_URL: http://api:8080
+    volumes:
+      - ./scripts/seed.sh:/seed.sh:ro
+    depends_on:
+      - api
+    restart: "no"
 
   # Visualizador das tabelas do DynamoDB (dynamodb-admin), ligado no LocalStack.
   # Só para desenvolvimento: lê e edita tudo, sem login.
@@ -70,3 +87,13 @@ services:
     depends_on:
       localstack:
         condition: service_healthy
+
+  # Documentação da API: mostra o api/openapi.yaml no Swagger UI, com "Try it out".
+  swagger:
+    image: swaggerapi/swagger-ui:v5.18.2
+    ports:
+      - "8002:8080"
+    environment:
+      SWAGGER_JSON: /docs/openapi.yaml
+    volumes:
+      - ./api/openapi.yaml:/docs/openapi.yaml:ro

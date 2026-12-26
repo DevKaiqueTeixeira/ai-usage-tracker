@@ -1,8 +1,10 @@
 # AI Usage Tracker
 
+![CI](../../actions/workflows/ci.yml/badge.svg)
+
 Case técnico para a vaga de Engenharia JR (Squad AI Coding Tools). O sistema registra eventos de consumo de ferramentas de IA (Devin, Copilot, Bedrock) e mostra quanto cada pessoa desenvolvedora está gastando.
 
-São três partes (mais um visualizador do banco), que sobem juntas com `docker compose up`:
+São três partes (mais duas ferramentas de apoio), que sobem juntas com `docker compose up`:
 
 | Parte | Tecnologia | Endereço |
 |---|---|---|
@@ -10,6 +12,7 @@ São três partes (mais um visualizador do banco), que sobem juntas com `docker 
 | API | Go, arquitetura hexagonal | http://localhost:8080 |
 | Frontend | Angular 20, servido pelo nginx | http://localhost:4200 |
 | Visualizador do banco (extra) | dynamodb-admin, ligado no LocalStack | http://localhost:8001 |
+| Documentação da API | Swagger UI lendo o [`api/openapi.yaml`](api/openapi.yaml) | http://localhost:8002 |
 
 > **O que é o LocalStack:** um "AWS de mentira" que roda num container Docker. Ele responde às mesmas chamadas que a AWS de verdade, então a API fala com o DynamoDB dele exatamente como falaria com a Amazon, sem conta, sem custo e sem internet. Só o endereço muda (`http://localstack:4566`).
 
@@ -17,26 +20,34 @@ São três partes (mais um visualizador do banco), que sobem juntas com `docker 
 
 ## Como rodar
 
-Pré-requisitos: Docker (com Docker Compose) e `bash` + `curl` para o seed (no Windows, o Git Bash serve).
+Pré-requisito: Docker (com Docker Compose).
 
 ```bash
-docker compose up --build -d     # sobe LocalStack, API e frontend
-./scripts/seed.sh                # grava os eventos de exemplo pela API
+docker compose up --build -d
 ```
 
-Depois abra **http://localhost:4200** e consulte `dev-123`, `dev-456` ou `dev-789` em dezembro ou novembro de 2026.
+Isso sobe tudo **e já grava os dados de exemplo**: o serviço `seed` roda o [`scripts/seed.sh`](scripts/seed.sh) pela API assim que ela fica pronta e depois termina. Abra **http://localhost:4200**: Consumo, Logs e Tabela já têm dados. Escolha Kaique, Evellyn ou Juliano em dezembro ou novembro de 2026.
 
-Para parar: `docker compose down` (os dados somem, porque o LocalStack não guarda nada em disco).
+Para parar: `docker compose down` (os dados somem, porque o LocalStack não guarda nada em disco; na próxima subida, o seed grava tudo de novo).
 
-**Limpar o banco** sem derrubar o resto: `docker compose restart localstack`. Ao religar, o LocalStack recria as tabelas vazias e o cadastro inicial dos 4 programadores. Depois, rode o `seed.sh` de novo se quiser os eventos de exemplo.
+**Zerar o banco** sem derrubar o resto (volta só com os dados de exemplo):
 
-As portas 4200, 4566 e 8080 precisam estar livres.
+```bash
+docker compose restart localstack && docker compose up -d --force-recreate seed
+```
+
+O seed também pode rodar à mão, com a API no ar: `./scripts/seed.sh` (no Windows, pelo Git Bash). Rodar de novo não duplica nada: os eventos voltam 409 e os logs só entram se ainda não houver nenhum.
+
+**Atalhos:** o [`Makefile`](Makefile) tem `make up`, `make down`, `make reset`, `make logs`, `make test` e outros (`make` mostra a lista). No Windows, o `make` vem com o Git Bash ou com `winget install ezwinports.make`.
+
+As portas 4200, 4566, 8001, 8002 e 8080 precisam estar livres.
 
 ### Ordem de subida
 
-1. O **LocalStack** liga e roda [`infra/localstack/init-aws.sh`](infra/localstack/init-aws.sh), que faz o papel de "migration": cria as tabelas `usage_events`, `developers` e `chat_logs` e cadastra os 4 programadores iniciais.
+1. O **LocalStack** liga e roda [`infra/localstack/init-aws.sh`](infra/localstack/init-aws.sh), que faz o papel de "migration": cria as tabelas `usage_events`, `event_ids`, `developers` e `chat_logs` e cadastra os 4 programadores iniciais.
 2. O healthcheck do LocalStack só fica verde quando a última tabela existe. Só então a **API** sobe.
 3. O **frontend** sobe depois da API.
+4. O **seed** espera o `/health` da API responder, grava os dados de exemplo e termina (o container fica como "Exited (0)", e isso é esperado).
 
 ### Rodar sem Docker (desenvolvimento)
 
@@ -68,6 +79,7 @@ cd frontend && npm test -- --watch=false --browsers=ChromeHeadless   # frontend 
 | `CORS_ORIGINS` | `http://localhost:4200` | Origens que o navegador pode usar para chamar a API, separadas por vírgula |
 | `DYNAMODB_ENDPOINT` | (vazio) | Endereço do DynamoDB. Vazio = guarda na memória |
 | `DYNAMODB_TABLE` | `usage_events` | Tabela dos eventos |
+| `DYNAMODB_TABLE_EVENT_IDS` | `event_ids` | Tabela que barra `event_id` repetido (409) |
 | `DYNAMODB_TABLE_DEVELOPERS` | `developers` | Tabela dos programadores |
 | `DYNAMODB_TABLE_LOGS` | `chat_logs` | Tabela dos logs do chat |
 | `AWS_REGION` | `us-east-1` | Região (o LocalStack aceita qualquer uma) |
@@ -101,15 +113,18 @@ Os outros atributos (`event_id`, `tool`, `quantity`, `cost_usd`, `timestamp`) fi
 
 | Consulta do case | Como é feita |
 |---|---|
-| Gravar um evento | `PutItem` |
-| Eventos mais recentes | `Query developer_id = :dev`, lendo de trás para frente (`ScanIndexForward=false`), com `Limit` |
+| Gravar um evento | `TransactWriteItems` com dois `Put`: o evento e o `event_id` em `event_ids` (veja abaixo) |
+| Eventos mais recentes | `Query developer_id = :dev`, lendo de trás para frente (`ScanIndexForward=false`), com `Limit`; a próxima página começa no `ExclusiveStartKey` |
 | Eventos de um mês (para o resumo) | `Query developer_id = :dev AND begins_with(sk, "2026-12")`, com paginação |
 
 Nenhuma consulta usa `Scan` (varrer a tabela inteira), e não é preciso índice secundário.
 
+**Evento duplicado (409).** A chave `timestamp#event_id` não impede o mesmo `event_id` com outro horário: seria outra chave, e o evento contaria duas vezes no resumo. Por isso existe a tabela **`event_ids`**, só com a chave `event_id`. Cada gravação é uma **transação** com dois `Put`: o do `event_id` tem `attribute_not_exists(event_id)`. Se o ID já existir, o DynamoDB cancela a transação inteira, nada é gravado, e a API responde **409**. A transação garante isso mesmo com duas requisições ao mesmo tempo.
+
+**Paginação (`next_token`).** A Query pede `limit + 1` itens. Se vier o item a mais, existe próxima página, e o `next_token` é a `sk` do último item devolvido, em base64 (quem chama só devolve o token, sem saber o formato). Na página seguinte, ele vira o `ExclusiveStartKey`. Pedir um a mais evita o caso em que o DynamoDB diz que "pode haver mais" e o botão "Carregar mais" traz uma página vazia.
+
 **Limitações conhecidas:**
 - Não existe uma consulta "todos os developers". O case não pede.
-- O mesmo `event_id` com outro timestamp vira outro item. Para garantir um `event_id` único na tabela inteira, seria preciso um item extra de controle ou um índice pelo `event_id`.
 - O `POST /events` **não exige** que o `developer_id` esteja cadastrado em `developers`: o contrato do case aceita qualquer `developer_id` não vazio (os eventos viriam das ferramentas, que não conhecem o cadastro). Quem garante o vínculo é o Chat, que só envia para quem está na lista.
 
 ### `developers` (cadastro de programadores)
@@ -140,7 +155,7 @@ O log guarda também o **nome** do programador no momento do envio, para continu
 - **Developer ID** num select com os programadores cadastrados (vem do `GET /developers`, mostrando "Nome (id)"), e seletor de **Mês**. Começa em `dev-123` e no mês atual. Se a lista não carregar (API fora ou ninguém cadastrado), o select vira um campo de texto, para a tela continuar funcionando.
 - **Cards de resumo:** custo total (o destaque da tela), total de eventos e última atividade.
 - **Por ferramenta:** tabela com eventos, consumo na unidade de cada ferramenta (Devin em ACUs, Copilot em requisições, Bedrock em tokens), custo e a parte de cada uma no custo do mês.
-- **Eventos recentes:** os 20 últimos, do mais recente para o mais antigo.
+- **Eventos recentes:** do mais recente para o mais antigo, de 5 em 5, com o botão **Carregar mais** (usa o `next_token` da API). A tela pede 5 por vez para a paginação aparecer na demonstração; a API continua com o padrão do case, 20.
 - **Estados tratados:**
   - **Carregando:** blocos piscando no lugar dos dados.
   - **Erro:** mensagem e botão **Tentar novamente**. Aparece, por exemplo, se a API estiver fora do ar.
@@ -210,15 +225,19 @@ Ele é uma ferramenta de desenvolvimento: lê e **edita ou apaga** qualquer item
 
 ```
 /
+├── .github/workflows/
+│   └── ci.yml                # CI: testes da API e do front, e integração com o compose
 ├── api/                      # API em Go (detalhes abaixo) + Dockerfile
-├── frontend/              # Frontend Angular + Dockerfile + nginx.conf
+│   └── openapi.yaml          # documentação da API (aberta no Swagger, :8002)
+├── frontend/                 # Frontend Angular + Dockerfile + nginx.conf
 ├── infra/localstack/
-│   └── init-aws.sh           # cria as 3 tabelas e o cadastro inicial (a "migration")
+│   └── init-aws.sh           # cria as 4 tabelas e o cadastro inicial (a "migration")
 ├── requisicoes/              # uma chamada por arquivo (.http), separadas por recurso
 │   ├── saude/  eventos/  programadores/  logs/
 │   └── README.md             # como usar (VS Code REST Client ou IntelliJ)
 ├── scripts/
-│   └── seed.sh               # 16 eventos válidos e 3 inválidos pelo POST /events
+│   └── seed.sh               # dados de exemplo pela API (roda sozinho no compose)
+├── Makefile                  # atalhos: make up, down, reset, logs, test...
 └── docker-compose.yml        # sobe tudo
 ```
 
@@ -274,8 +293,8 @@ O caminho de um `POST /events`:
 
 | Endpoint | Respostas |
 |---|---|
-| `POST /events` | 201 gravado; 400 com a lista de erros |
-| `GET /developers/{id}/events?limit=20` | 200 do mais recente para o mais antigo; 400 se `limit` não for de 1 a 100; 404 se não houver eventos |
+| `POST /events` | 201 gravado; 400 com a lista de erros; 409 se o `event_id` já foi gravado |
+| `GET /developers/{id}/events?limit=20&next_token=` | 200 do mais recente para o mais antigo, com `next_token` quando há mais; 400 se `limit` não for de 1 a 100 ou o token for inválido; 404 se não houver eventos |
 | `GET /developers/{id}/summary?month=YYYY-MM` | 200 com o resumo (mês atual se não informar); 400 para mês inválido; 404 se não houver eventos |
 | `GET /health` | 200 quando o DynamoDB responde (`DescribeTable`); 503 se não responder |
 | `GET /developers` | 200 com a lista de programadores, em ordem alfabética |
@@ -283,10 +302,10 @@ O caminho de um `POST /events`:
 | `GET /developers/{id}` | 200; 404 |
 | `PUT /developers/{id}` | 200 com o nome novo; 400; 404 |
 | `DELETE /developers/{id}` | 204; 404 |
-| `POST /logs` | 201 gravado; 400 com a lista de erros (inclusive "developer_id não está cadastrado") |
+| `POST /logs` | 201 gravado; 400 com a lista de erros (inclusive "developer_id não está cadastrado"). `timestamp` é opcional (sem ele, vale a hora atual) |
 | `GET /logs?developer_id=&limit=50` | 200 do mais recente para o mais antigo; sem `developer_id`, de todo mundo; 400 se `limit` não for de 1 a 200 |
 
-Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cada endpoint à mão, use os arquivos da pasta [`requisicoes/`](requisicoes/README.md).
+Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cada endpoint à mão, use os arquivos da pasta [`requisicoes/`](requisicoes/README.md) ou o **Swagger** em http://localhost:8002, que lê o [`api/openapi.yaml`](api/openapi.yaml) e tem o botão "Try it out".
 
 ### Frontend (3 pastas)
 
@@ -343,7 +362,7 @@ frontend/src/app/
 
 | Decisão | Por quê |
 |---|---|
-| **CORS na API (em vez de proxy no Angular)** | O navegador chama a API direto em `http://localhost:8080`, e a API libera só as origens de `CORS_ORIGINS` (o Angular em `:4200`). Funciona igual com `ng serve` e com Docker. Com o nginx servindo arquivos estáticos, um proxy exigiria mais configuração. |
+| **CORS na API (em vez de proxy no Angular)** | O navegador chama a API direto em `http://localhost:8080`, e a API libera só as origens de `CORS_ORIGINS` (o Angular em `:4200` e, no Docker, também o Swagger em `:8002`, para o "Try it out"). Funciona igual com `ng serve` e com Docker. Com o nginx servindo arquivos estáticos, um proxy exigiria mais configuração. |
 | **API em arquitetura hexagonal** | O núcleo não depende de HTTP nem de banco. Trocar o DAO em memória pelo do DynamoDB mudou só o `main.go`, e os testes do service rodam sem banco. |
 | **Chaves `developer_id` + `timestamp#event_id`** | Atende as 3 consultas do case com `Query`, sem `Scan` e sem índice extra. Veja [Modelagem no DynamoDB](#modelagem-no-dynamodb). |
 | **Tabela criada pelo LocalStack, não pela API** | O script `init-aws.sh` roda quando o LocalStack fica pronto, e o healthcheck segura a API até a tabela existir. A API não precisa de permissão para criar tabelas, como seria em produção. |
@@ -367,7 +386,11 @@ frontend/src/app/
 | **Editar só o nome, nunca o ID** | O ID está gravado nos eventos e nos logs. Mudá-lo quebraria o vínculo. |
 | **Excluir apaga só o cadastro** | Os eventos e logs são histórico de custo. Apagar junto esconderia gasto que aconteceu. O log guarda o nome do momento do envio para continuar legível. |
 | **Logs do chat como um recurso separado (`/logs`)** | O evento do case tem formato fixo (sem prompt). Em vez de mudar esse contrato, a mensagem digitada fica num log próprio, ligado ao evento pelo `event_id`. |
-| **A API gera `log_id` e o horário do log** | Quem chama não pode inventar o horário nem repetir um ID. |
+| **A API gera o `log_id`; o horário do log é opcional** | Quem chama não pode repetir um ID. O `timestamp` pode vir (passado, nunca futuro) para o seed datar os logs junto com os eventos de exemplo; sem ele, vale a hora da API. |
+| **Tabela `event_ids` + transação para o 409** | É o jeito do DynamoDB garantir unicidade fora da chave principal. A alternativa (um item de controle dentro de `usage_events`) misturaria dois tipos de item na mesma tabela. |
+| **`next_token` opaco (base64 da `sk`)** | O formato da chave fica escondido: quem chama só devolve o token. Pedir `limit + 1` itens evita uma última página vazia. |
+| **Seed como serviço do compose** | O case pede "sem passos manuais" e "seed executado" na apresentação. O serviço roda o mesmo `scripts/seed.sh` pela API (nunca direto no banco) e pode rodar de novo sem duplicar nada. Foi reescrito em `sh` puro para rodar na imagem pequena do `curl`. |
+| **Graceful shutdown** | No `docker compose down`, a API recebe SIGTERM, para de aceitar conexões e espera até 10 s as requisições em andamento. Sem isso, o Docker esperaria 10 s e mataria o processo no meio de uma gravação. |
 | **Erros centralizados em `respostas.go`** | As três controllers traduzem os erros do núcleo do mesmo jeito: 400 (validação), 404, 409, 413 e 500. |
 | **Uma pasta de requisições `.http`** | Cada endpoint tem um arquivo pronto para rodar no editor, separado por recurso, para testar sem depender da tela. |
 | **`.gitattributes` com `*.sh eol=lf`** | No Windows o Git converte quebras de linha para CRLF, e scripts com CRLF quebram dentro dos containers Linux. |
@@ -378,19 +401,19 @@ frontend/src/app/
 
 ### API
 
-- **`service/evento_service_test.go`:** o evento do case é aceito; um evento com 5 problemas devolve os 5 erros de uma vez; casos de limite (custo 0 aceito, timestamp sem fuso recusado, "agora" aceito); evento inválido não é gravado; **cálculo do resumo** (total, por ferramenta, ignora outro mês, última atividade); mês sem eventos devolve zeros; mês atual por padrão; 400 e 404; ordem e limite dos eventos.
-- **`web/evento_controller_test.go`:** a API montada de ponta a ponta: 201, 400 juntando erros do DTO e do service sem repetir campo, JSON quebrado, gravar e consultar, status de erro das consultas e CORS liberando só a origem configurada.
+- **`service/evento_service_test.go`:** o evento do case é aceito; um evento com 5 problemas devolve os 5 erros de uma vez; casos de limite (custo 0 aceito, timestamp sem fuso recusado, "agora" aceito); evento inválido não é gravado; **cálculo do resumo** (total, por ferramenta, ignora outro mês, última atividade); mês sem eventos devolve zeros; mês atual por padrão; 400 e 404; ordem e limite dos eventos; **paginação** (duas páginas, e sem "próxima" quando os eventos cabem exatamente no limite); **evento duplicado** com o mesmo `event_id` em outro horário é recusado e não conta no resumo.
+- **`web/evento_controller_test.go`:** a API montada de ponta a ponta: 201, 400 juntando erros do DTO e do service sem repetir campo, JSON quebrado, gravar e consultar, status de erro das consultas, CORS liberando só a origem configurada, **409** no segundo envio do mesmo evento (e o resumo continua com 1) e **`next_token`** de ponta a ponta (token inválido dá 400).
 - **`service/programador_service_test.go`:** espaços sobrando no nome são limpos; ID e nome inválidos devolvem os dois erros de uma vez; ID repetido dá conflito; editar ou excluir quem não existe dá 404; lista em ordem alfabética.
-- **`service/log_service_test.go`:** o log guarda o nome do programador e o horário da API; programador não cadastrado é recusado; um log com 7 problemas devolve os 7; falha da IA é aceita sem consumo; ordem, filtro por programador e limite.
+- **`service/log_service_test.go`:** o log guarda o nome do programador e o horário da API; aceita `timestamp` do passado e recusa futuro ou fora do formato; programador não cadastrado é recusado; um log com 7 problemas devolve os 7; falha da IA é aceita sem consumo; ordem, filtro por programador e limite.
 - **`web/programador_log_controller_test.go`:** o CRUD inteiro em sequência (201, 409, 200, 404, 204), cadastro vazio com os dois erros, `POST` e `GET /logs`, log vazio com os 5 obrigatórios, **413** para corpo acima de 1 MB e CORS liberando `PUT` e `DELETE`.
-- **`dynamo/*_dao_test.go` (integração):** gravam no LocalStack. Eventos: ordem dos recentes, filtro por mês (um evento de 30/11 às 23:59 fica fora de dezembro) e `Ping`. Programadores: o CRUD com as condições do DynamoDB (repetido e inexistente). Logs: três envios no mesmo segundo saem na ordem certa dos milissegundos. Só rodam com `DYNAMODB_ENDPOINT` definido.
+- **`dynamo/*_dao_test.go` (integração):** gravam no LocalStack. Eventos: ordem dos recentes, as duas páginas com `ExclusiveStartKey`, filtro por mês (um evento de 30/11 às 23:59 fica fora de dezembro), `Ping` e a **transação que barra o duplicado**. Programadores: o CRUD com as condições do DynamoDB (repetido e inexistente). Logs: três envios no mesmo segundo saem na ordem certa dos milissegundos. Só rodam com `DYNAMODB_ENDPOINT` definido.
 
 ### Frontend
 
-49 testes unitários, todos passando:
+52 testes unitários, todos passando:
 
-- **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar.
-- **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, limite padrão 20 e `developer_id` escapado na URL.
+- **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar; **Carregar mais** aparece só com `next_token`, junta a próxima página e some na última.
+- **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, 5 eventos por página, `next_token` na URL e `developer_id` escapado.
 - **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
 - **`app.spec`:** a barra lateral com as 5 telas.
 - **`pagina-tabela.spec`:** o iframe e o link apontam para o dynamodb-admin.
@@ -398,6 +421,14 @@ frontend/src/app/
 - **`pagina-programadores.spec`:** lista, estado vazio e de erro; cadastrar com `POST` (e a pessoa entra em ordem alfabética); erros da API em português; editar com `PUT` só o nome, com o ID travado; excluir com `DELETE` só depois de confirmar.
 - **`pagina-logs.spec`:** mostra prompt, resultado, consumo e custo de cada mensagem e os totais; filtra por programador (`developer_id` na URL); estados vazio e de erro.
 - **Chat (extra):** `chat.service.spec` e `resumo-chat.spec`.
+
+### CI (GitHub Actions)
+
+O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull request, em três etapas:
+
+1. **API:** `gofmt`, `go vet` e os testes unitários.
+2. **Frontend:** `npm ci`, os testes no Chrome sem janela e o build de produção.
+3. **Integração** (depois das duas): sobe o `docker compose` inteiro, espera a API, confere que o seed terminou sem erro, compara o resumo de dezembro do `dev-123` com o esperado (7 eventos, US$ 62,55) e roda os testes do DynamoDB contra o LocalStack.
 
 ### Validação manual com tudo no Docker
 
@@ -425,6 +456,7 @@ frontend/src/app/
 15. **Programadores, logs do chat e barra lateral.** O banco foi limpo e entrou um cadastro de programadores (CRUD em `/developers`, tabela `developers`) com Kaique de Lima, Evellyn Cristina, Juliano Lanzi e Mariana Elisa. O chat trocou o campo de texto e o rodízio por um select com essas pessoas, e cada envio passou a gravar também um log (`/logs`, tabela `chat_logs`) com o prompt, a IA, o resultado e o custo. Entraram as telas **Cadastrar programadores** e **Logs**, o menu virou uma barra lateral e a pasta `requisicoes/` ganhou uma chamada pronta por endpoint. No backend, cada recurso ganhou o seu par controller + DTO, a tradução de erros foi centralizada e o corpo grande demais passou a responder 413. A relação pedida como "1 para 1" é, na prática, **1 para N**: uma pessoa tem vários chats, e cada chat é de uma pessoa só.
 16. **Pasta `frontend`, endpoints e services.** A pasta `hello-world` (nome do projeto de teste do começo) virou `frontend`, como na estrutura sugerida pelo case. Dentro de `ts/`, as URLs da API foram para `endpoints/` (uma função por requisição) e as chamadas HTTP para `services/`. As telas e os testes não mudaram de comportamento.
 17. **Select no Consumo e aba Tabela.** O Developer ID do Consumo virou um select alimentado pelo `GET /developers`. Entrou a aba **Tabela**, com um iframe do dynamodb-admin (um quarto container no compose) para ver as tabelas do DynamoDB pela tela.
+18. **Diferenciais e dados de exemplo automáticos.** Entraram todos os diferenciais que faltavam: 409 para evento duplicado (tabela `event_ids` e transação), paginação com `next_token` e "Carregar mais", graceful shutdown com timeouts, OpenAPI com Swagger, Makefile e CI no GitHub Actions. O seed virou um serviço do compose e passou a gravar também os logs, então o projeto já sobe com dados. Testado do zero: `docker compose down`, `up --build`, as telas no navegador, os testes de integração contra o LocalStack e a API desligando em 0,7 s no `stop`.
 ---
 
 ## Como usei IA
@@ -446,14 +478,13 @@ Pedido pelo case e feito:
 - [x] **DynamoDB no LocalStack**, com a tabela criada no startup e a modelagem explicada acima
 - [x] **API em Go** com os 4 endpoints, validação com todos os erros, status 400/404 e `/health` checando o DynamoDB
 - [x] **Frontend Angular consumindo a API**, com a tela de consumo e os estados de carregando, erro e vazio
-- [x] **`scripts/seed.sh`** com 16 eventos válidos (3 devs, 3 ferramentas, 2 meses) e 3 inválidos
+- [x] **`scripts/seed.sh`** com 16 eventos válidos (3 devs, 3 ferramentas, 2 meses), 3 inválidos e 1 repetido, rodando sozinho no `docker compose up`
 - [x] **Configuração por variáveis de ambiente** e **logs em JSON**
 - [x] **Testes** no backend (validação e resumo) e no frontend
 
 Melhorias que ficaram de fora:
 
 - [ ] Limitar o tamanho de `developer_id` e `event_id` (hoje só o corpo é limitado a 1 MB)
-- [ ] Completar os timeouts do servidor HTTP e fazer o desligamento gracioso (terminar as requisições antes de sair)
 - [ ] Autenticação e limite de requisições. O case não pede; em produção a API ficaria atrás de um gateway com token ou SSO. **O CORS não protege a API**: ele só controla o que o navegador permite; `curl` e scripts chamam normalmente.
 - [ ] Decidir se o chat, o cadastro de programadores e os logs ficam no projeto final. Nenhum deles é pedido pelo case; hoje servem para gerar e acompanhar eventos pela tela.
 
@@ -461,3 +492,15 @@ Feito além do case:
 
 - [x] **Cadastro de programadores** (CRUD) e **logs do chat**, com telas, tabelas no DynamoDB e testes
 - [x] **413** para corpo grande demais, em vez de "JSON inválido"
+
+Diferenciais do case (todos feitos):
+
+- [x] **Evento duplicado:** mesmo `event_id` responde **409**, sem gravar nem contar no resumo
+- [x] **Paginação** com `next_token` e botão "Carregar mais" na tela
+- [x] **Logs estruturados (JSON)**, com `slog`
+- [x] **Graceful shutdown** da API, mais timeouts de leitura, escrita e conexão parada
+- [x] **Dockerfile multi-stage** com imagem final pequena (`distroless`, só o binário)
+- [x] **Pipeline de CI** no GitHub Actions
+- [x] **Documentação da API** em OpenAPI ([`api/openapi.yaml`](api/openapi.yaml)), com Swagger UI em http://localhost:8002
+- [x] **Makefile** com comandos úteis
+- [x] **Testes de integração** com o LocalStack

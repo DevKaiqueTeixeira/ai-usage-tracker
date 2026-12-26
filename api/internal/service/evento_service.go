@@ -83,28 +83,30 @@ func (s *EventoService) Registrar(ctx context.Context, cmd ports.RegistrarEvento
 		Timestamp:   momento.UTC(),
 	}
 	if err := s.repo.Salvar(ctx, evento); err != nil {
-		return domain.Evento{}, fmt.Errorf("salvar evento: %w", err)
+		return domain.Evento{}, fmt.Errorf("salvar evento: %w", err) // %w mantém o ErrEventoDuplicado
 	}
 	return evento, nil
 }
 
-// ListarEventos devolve os eventos mais recentes. limite 0 usa o padrão (20).
-func (s *EventoService) ListarEventos(ctx context.Context, developerID string, limite int) ([]domain.Evento, error) {
+// ListarEventos devolve uma página dos eventos mais recentes. limite 0 usa o padrão (20).
+// depoisDe é o Proximo da página anterior, para o "carregar mais".
+func (s *EventoService) ListarEventos(ctx context.Context, developerID string, limite int, depoisDe string) (domain.PaginaEventos, error) {
 	if limite == 0 {
 		limite = LimitePadrao
 	}
 	if limite < 1 || limite > LimiteMaximo {
-		return nil, erroLimite()
+		return domain.PaginaEventos{}, erroLimite()
 	}
 
-	eventos, err := s.repo.ListarPorDeveloper(ctx, developerID, limite)
+	pagina, err := s.repo.ListarPorDeveloper(ctx, developerID, limite, depoisDe)
 	if err != nil {
-		return nil, fmt.Errorf("listar eventos: %w", err)
+		return domain.PaginaEventos{}, fmt.Errorf("listar eventos: %w", err)
 	}
-	if len(eventos) == 0 {
-		return nil, domain.ErrNaoEncontrado
+	// 404 só na primeira página: depois dela, uma página vazia é só o fim da lista.
+	if len(pagina.Eventos) == 0 && depoisDe == "" {
+		return domain.PaginaEventos{}, domain.ErrNaoEncontrado
 	}
-	return eventos, nil
+	return pagina, nil
 }
 
 // Resumo calcula o consumo do mês. mes vazio usa o mês atual.
@@ -119,11 +121,11 @@ func (s *EventoService) Resumo(ctx context.Context, developerID, mes string) (do
 	}
 
 	// 404 só quando a pessoa não tem nenhum evento; um mês sem eventos devolve zeros.
-	algum, err := s.repo.ListarPorDeveloper(ctx, developerID, 1)
+	algum, err := s.repo.ListarPorDeveloper(ctx, developerID, 1, "")
 	if err != nil {
 		return domain.Resumo{}, fmt.Errorf("verificar developer: %w", err)
 	}
-	if len(algum) == 0 {
+	if len(algum.Eventos) == 0 {
 		return domain.Resumo{}, domain.ErrNaoEncontrado
 	}
 

@@ -11,7 +11,7 @@ import (
 const formatoMomentoResposta = "2006-01-02T15:04:05.000Z07:00"
 
 // LogRequest é o JSON de POST /logs: uma mensagem enviada no chat.
-// O log_id e o timestamp são gerados pela API.
+// O log_id é gerado pela API. O timestamp é opcional: sem ele, a API usa a hora atual.
 type LogRequest struct {
 	DeveloperID string  `json:"developer_id"`
 	AI          string  `json:"ai"`
@@ -23,6 +23,7 @@ type LogRequest struct {
 	Unit        string  `json:"unit"`
 	CostUSD     float64 `json:"cost_usd"`
 	EventID     string  `json:"event_id"`
+	Timestamp   string  `json:"timestamp"`
 }
 
 // Validar confere só os campos obrigatórios vazios. As regras ficam no service.
@@ -55,6 +56,7 @@ func (r LogRequest) ParaComando() ports.RegistrarChat {
 		Unidade:     r.Unit,
 		CustoUSD:    r.CostUSD,
 		EventID:     r.EventID,
+		Timestamp:   r.Timestamp,
 	}
 }
 

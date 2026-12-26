@@ -68,7 +68,13 @@
         <p>Confira o Developer ID ou escolha outro mês.</p>
       </div>
       @if (eventos().length > 0) {
-        <app-lista-eventos [eventos]="eventos()" />
+        <app-lista-eventos
+          [eventos]="eventos()"
+          [temMais]="!!proximo()"
+          [carregandoMais]="carregandoMais()"
+          [erroMais]="erroMais()"
+          (carregarMais)="carregarMais()"
+        />
       }
     }
 
@@ -78,7 +84,13 @@
         <app-cards-resumo [resumo]="resumo" />
         <app-tabela-ferramentas [resumo]="resumo" />
       }
-      <app-lista-eventos [eventos]="eventos()" />
+      <app-lista-eventos
+        [eventos]="eventos()"
+        [temMais]="!!proximo()"
+        [carregandoMais]="carregandoMais()"
+        [erroMais]="erroMais()"
+        (carregarMais)="carregarMais()"
+      />
     }
   }
 </div>

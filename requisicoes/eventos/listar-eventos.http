@@ -1,4 +1,8 @@
 @api = http://localhost:8080
 
 ### Eventos mais recentes de uma pessoa (200; 404 se não tiver nenhum)
-GET {{api}}/developers/dev-123/events?limit=20
+# Com mais eventos que o limite, a resposta traz "next_token".
+GET {{api}}/developers/dev-123/events?limit=5
+
+### Próxima página: cole aqui o next_token da resposta anterior
+GET {{api}}/developers/dev-123/events?limit=5&next_token=COLE_O_TOKEN_AQUI
