@@ -1,6 +1,6 @@
 /*
  * Estilos comuns às telas: estrutura, barra lateral com o menu, coluna central, botões e dica.
- * Estilos de cada tela: consumo.css, chat.css, cadastro.css e logs.css.
+ * Estilos de cada tela: consumo.css, chat.css, cadastro.css, logs.css, tabela.css, erros.css e estudos.css.
  */
 
 /* ---------- Estrutura ---------- */
@@ -29,10 +29,13 @@ app-pagina-estudos {
   background: var(--color-papel);
 }
 
-/* As telas rolam inteiras; a de chat rola só a conversa */
+/* As telas rolam inteiras dentro da folha branca; a de chat rola só a conversa,
+   e as de iframe (Tabela e Documentação) deixam o iframe rolar */
 app-pagina-consumo,
 app-pagina-programadores,
-app-pagina-logs {
+app-pagina-logs,
+app-pagina-simular-erros,
+app-pagina-estudos {
   overflow-y: auto;
 }
 

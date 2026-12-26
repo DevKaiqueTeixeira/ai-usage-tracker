@@ -15,9 +15,12 @@
     align-items: start;
   }
 
+  /* A lista de temas fica parada enquanto o conteúdo rola; se não couber, rola sozinha */
   .estudos-temas {
     position: sticky;
-    top: 0;
+    top: 1rem;
+    max-height: calc(100dvh - 3rem);
+    overflow-y: auto;
   }
 }
 
