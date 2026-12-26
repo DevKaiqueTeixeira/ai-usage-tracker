@@ -11,7 +11,9 @@ info:
     - **Programadores** e **logs do chat**: extras, usados pelas telas Cadastrar programadores,
       Chat e Logs.
 
-    Erros de validação sempre voltam juntos, no formato `{"errors": [{"field", "message"}]}`.
+    Todo erro vem no mesmo formato: `{"code", "message", "errors"}`. O `code` diz qual erro foi
+    (ex.: `VALIDATION_ERROR`, `NO_DATA`, `DUPLICATE_EVENT`), e os erros de validação voltam
+    juntos na lista `errors` (`{"field", "message"}`), como o case pede.
     Visualize na aba Documentação do frontend (http://localhost:4200/documentacao).
     A própria API serve este arquivo em `GET /openapi.yaml`.
 servers:
@@ -125,10 +127,10 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/Mensagem' }
         '503':
-          description: O DynamoDB não respondeu
+          description: O DynamoDB não respondeu (code DATABASE_UNAVAILABLE)
           content:
             application/json:
-              schema: { $ref: '#/components/schemas/Mensagem' }
+              schema: { $ref: '#/components/schemas/Erros' }
 
   /developers:
     get:
@@ -272,17 +274,17 @@ components:
 
   responses:
     SemDados:
-      description: A pessoa não tem nenhum evento
+      description: A pessoa não tem nenhum evento (code NO_DATA)
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Mensagem' }
+          schema: { $ref: '#/components/schemas/Erros' }
     ProgramadorNaoEncontrado:
-      description: Programador não encontrado
+      description: Programador não encontrado (code DEVELOPER_NOT_FOUND)
       content:
         application/json:
-          schema: { $ref: '#/components/schemas/Mensagem' }
+          schema: { $ref: '#/components/schemas/Erros' }
     CorpoGrande:
-      description: Corpo da requisição acima de 1 MB
+      description: Corpo da requisição acima de 1 MB (code PAYLOAD_TOO_LARGE)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Erros' }
@@ -367,15 +369,26 @@ components:
             developer_name: { type: string, description: Nome do programador no momento do envio }
 
     Erros:
+      description: |
+        Corpo de toda resposta de erro. O status HTTP diz a família do erro; o `code` diz qual
+        foi. Os erros de validação trazem também a lista `errors`, no formato do case.
       type: object
+      required: [code, message]
       properties:
+        code:
+          type: string
+          enum: [VALIDATION_ERROR, INVALID_JSON, PAYLOAD_TOO_LARGE, NO_DATA, DEVELOPER_NOT_FOUND,
+                 ROUTE_NOT_FOUND, METHOD_NOT_ALLOWED, DUPLICATE_EVENT, DEVELOPER_ALREADY_EXISTS,
+                 DATABASE_UNAVAILABLE, INTERNAL_ERROR]
+          example: VALIDATION_ERROR
+        message: { type: string, example: a requisição tem erros de validação }
         errors:
           type: array
           items:
             type: object
             properties:
-              field: { type: string }
-              message: { type: string }
+              field: { type: string, example: tool }
+              message: { type: string, example: 'deve ser um de: devin, copilot, bedrock' }
 
     Mensagem:
       type: object

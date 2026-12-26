@@ -22,7 +22,7 @@ func novoServidor() http.Handler {
 
 	mux := http.NewServeMux()
 	NovoEventoController(servico, log).Rotas(mux)
-	return CORS([]string{"http://localhost:4200"})(mux)
+	return CORS([]string{"http://localhost:4200"})(Rotas(mux))
 }
 
 func requisitar(h http.Handler, metodo, caminho, corpo string) *httptest.ResponseRecorder {
@@ -58,7 +58,7 @@ func TestPostEventoInvalidoDevolveTodosOsErros(t *testing.T) {
 	if resp.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d", resp.Code)
 	}
-	var erros ErrosResponse
+	var erros ErroResponse
 	if err := json.Unmarshal(resp.Body.Bytes(), &erros); err != nil {
 		t.Fatal(err)
 	}
@@ -88,7 +88,7 @@ func TestCampoVazioNaoRepeteErroDeRegra(t *testing.T) {
 
 	resp := requisitar(novoServidor(), http.MethodPost, "/events", corpo)
 
-	var erros ErrosResponse
+	var erros ErroResponse
 	_ = json.Unmarshal(resp.Body.Bytes(), &erros)
 	if len(erros.Errors) != 1 || erros.Errors[0].Message != "é obrigatório" {
 		t.Fatalf("erros = %+v", erros.Errors)

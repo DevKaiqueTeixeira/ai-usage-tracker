@@ -56,7 +56,7 @@ func main() {
 	web.NovoProgramadorController(service.NovoProgramadorService(repos.programadores), log).Rotas(mux)
 	web.NovoLogController(service.NovoLogService(repos.logs, repos.programadores, time.Now), log).Rotas(mux)
 	mux.Handle("GET /openapi.yaml", web.Documentacao(api.OpenAPI))
-	handler := web.Log(log)(web.CORS(origens)(mux))
+	handler := web.Log(log)(web.CORS(origens)(web.Rotas(mux)))
 
 	// Timeouts: uma conexão lenta ou parada não prende o servidor para sempre.
 	servidor := &http.Server{

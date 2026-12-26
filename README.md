@@ -226,6 +226,31 @@ O **Swagger UI** com todos os endpoints, exemplos e o botão **Try it out**, que
 - A **API** guarda o [`api/openapi.yaml`](api/openapi.yaml) dentro do binário (`go:embed`) e o serve em `GET /openapi.yaml`.
 - O **frontend** traz o Swagger UI como pacote (`swagger-ui-dist`, sem internet) numa página própria, [`public/docs/index.html`](frontend/public/docs/index.html), mostrada num iframe. O iframe isola o CSS do Swagger do CSS do app.
 
+### Simular erros — `/simular-erros`
+
+Um cartão por erro que a API pode devolver, com o botão **Simular erro**, que manda de propósito uma requisição errada. Embaixo aparecem o **status HTTP**, o **código** da API, a **mensagem que a tela mostra** e o JSON cru da resposta. O botão **Simular todos** dispara os 12 de uma vez, e cada um diz se veio como o esperado:
+
+| Cenário | Requisição | Resposta |
+|---|---|---|
+| Evento inválido (todos os campos errados) | `POST /events` | 400 `VALIDATION_ERROR`, com os 6 erros |
+| JSON quebrado | `POST /events` | 400 `INVALID_JSON` |
+| `month=abc` / `limit=500` | `GET .../summary`, `GET .../events` | 400 `VALIDATION_ERROR` |
+| Developer sem dados | `GET /developers/ninguem/summary` | 404 `NO_DATA` |
+| Programador não cadastrado | `GET /developers/nao-existe` | 404 `DEVELOPER_NOT_FOUND` |
+| Endereço que não existe | `GET /pagina-que-nao-existe` | 404 `ROUTE_NOT_FOUND` ("Página não encontrada") |
+| Método errado | `DELETE /events` | 405 `METHOD_NOT_ALLOWED` |
+| Evento repetido / ID de programador repetido | `POST /events`, `POST /developers` | 409 `DUPLICATE_EVENT` / `DEVELOPER_ALREADY_EXISTS` |
+| Corpo acima de 1 MB | `POST /events` | 413 `PAYLOAD_TOO_LARGE` |
+| API fora do ar | uma porta sem nada | status 0, "Sem conexão" |
+
+Os cenários ficam em [`ts/erros/cenarios.ts`](frontend/src/app/ts/erros/cenarios.ts). É também o jeito mais rápido de mostrar o "evento inválido recebendo 400" na apresentação.
+
+### Estudos (temporária) — `/estudos`
+
+Material para a entrevista, **não faz parte do case** e será apagado antes da entrega. São 22 temas, separados por grupo (case e apresentação, arquitetura, Go, banco, infraestrutura, Angular e testes). Cada tema tem um resumo para estudar e perguntas: as de múltipla escolha mostram na hora se acertou e explicam; as abertas, como na entrevista, mostram uma resposta modelo e onde ver aquilo no projeto.
+
+**Para apagar a aba:** remova `ts/estudos/`, `ts/pagina-estudos.ts` (e o `.spec.ts`), `html/pagina-estudos.html` e `css/estudos.css`; depois tire a rota em `app.routes.ts`, o link em `html/app.html`, o `@import` em `css/global.css`, o seletor em `css/app.css` e a linha em `app.spec.ts`.
+
 ---
 
 ## Estrutura do projeto
@@ -312,6 +337,34 @@ O caminho de um `POST /events`:
 | `POST /logs` | 201 gravado; 400 com a lista de erros (inclusive "developer_id não está cadastrado"). `timestamp` é opcional (sem ele, vale a hora atual) |
 | `GET /logs?developer_id=&limit=50` | 200 do mais recente para o mais antigo; sem `developer_id`, de todo mundo; 400 se `limit` não for de 1 a 200 |
 
+**Formato dos erros.** Toda resposta de erro tem o mesmo corpo: o status HTTP diz a família do erro, e o `code` diz qual erro foi, para o frontend escolher a mensagem sem depender do texto. Os erros de validação continuam com a lista `errors` do case:
+
+```json
+{
+  "code": "VALIDATION_ERROR",
+  "message": "a requisição tem erros de validação",
+  "errors": [
+    { "field": "tool", "message": "deve ser um de: devin, copilot, bedrock" },
+    { "field": "quantity", "message": "deve ser maior que 0" }
+  ]
+}
+```
+
+| Status | `code` | Quando |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | campos ou parâmetros inválidos (lista em `errors`) |
+| 400 | `INVALID_JSON` | o corpo não é um JSON válido |
+| 404 | `NO_DATA` | developer sem nenhum evento |
+| 404 | `DEVELOPER_NOT_FOUND` | programador não cadastrado |
+| 404 | `ROUTE_NOT_FOUND` | endereço que a API não tem |
+| 405 | `METHOD_NOT_ALLOWED` | a rota existe, mas não com esse método (o cabeçalho `Allow` diz quais valem) |
+| 409 | `DUPLICATE_EVENT` / `DEVELOPER_ALREADY_EXISTS` | `event_id` ou ID de programador já usado |
+| 413 | `PAYLOAD_TOO_LARGE` | corpo acima de 1 MB |
+| 500 | `INTERNAL_ERROR` | erro inesperado (o detalhe vai só para o log) |
+| 503 | `DATABASE_UNAVAILABLE` | o `/health` não conseguiu falar com o DynamoDB |
+
+Os códigos ficam em [`codigos_erro.go`](api/internal/adapters/web/codigos_erro.go). No front, a pasta [`ts/erros/`](frontend/src/app/ts/erros/codigos.ts) traduz cada um numa mensagem de tela.
+
 Qualquer `POST` ou `PUT` com corpo acima de 1 MB recebe **413**. Para testar cada endpoint à mão, use os arquivos da pasta [`requisicoes/`](requisicoes/README.md) ou a aba **Documentação da API** do frontend (Swagger UI), que lê o [`api/openapi.yaml`](api/openapi.yaml) e tem o botão "Try it out".
 
 ### Frontend (3 pastas)
@@ -352,8 +405,13 @@ frontend/src/app/
     │   ├── programadores.service.ts
     │   ├── logs.service.ts
     │   ├── chat.service.ts      # respostas simuladas da IA (não chama a API)
-    │   ├── erros-api.ts         # erro HTTP → frase para a tela
+    │   ├── simulador-erros.service.ts   # dispara os cenários da tela Simular erros
     │   └── *.spec.ts
+    ├── erros/                   # tudo sobre os erros da API
+    │   ├── codigos.ts           # mensagem de tela de cada código ("code") e de cada status HTTP
+    │   ├── traduzir-erro.ts     # traduzirErro e descreverErroApi, usados por todas as telas
+    │   ├── cenarios.ts          # as requisições erradas da tela Simular erros
+    │   └── index.ts
     ├── types/                   # a tipagem do app, um arquivo por assunto
     │   ├── eventos.ts           # Tool, UsageEvent, Summary, EventsResponse (formato da API do case)
     │   ├── programadores.ts     # Programador
@@ -366,6 +424,8 @@ frontend/src/app/
     ├── pagina-programadores.ts          # CRUD de programadores (extra)
     ├── pagina-logs.ts                   # logs do chat (extra)
     ├── pagina-tabela.ts, pagina-documentacao.ts   # iframes: DynamoDB e Swagger
+    ├── pagina-simular-erros.ts          # dispara os erros de propósito
+    ├── pagina-estudos.ts, estudos/      # material de estudo (temporário)
     └── *.spec.ts                # testes, ao lado do código que testam
 ```
 
@@ -405,6 +465,8 @@ frontend/src/app/
 | **Seed como serviço do compose** | O case pede "sem passos manuais" e "seed executado" na apresentação. O serviço roda o mesmo `scripts/seed.sh` pela API (nunca direto no banco) e pode rodar de novo sem duplicar nada. Foi reescrito em `sh` puro para rodar na imagem pequena do `curl`. |
 | **Graceful shutdown** | No `docker compose down`, a API recebe SIGTERM, para de aceitar conexões e espera até 10 s as requisições em andamento. Sem isso, o Docker esperaria 10 s e mataria o processo no meio de uma gravação. |
 | **Erros centralizados em `respostas.go`** | As três controllers traduzem os erros do núcleo do mesmo jeito: 400 (validação), 404, 409, 413 e 500. |
+| **`code` em todo erro, mantendo o `errors` do case** | O mesmo status tem causas diferentes (dois 404, dois 409). Com o código, a tela decide a mensagem sem depender do texto, que pode mudar. O campo é um acréscimo: o formato `{"errors": [...]}` pedido no case continua igual. |
+| **Rota inexistente e método errado em JSON** | Por padrão, o Go responde esses casos em texto puro ("404 page not found"). O `web.Rotas` consulta o roteador antes e devolve o mesmo JSON dos outros erros, com 405 e o cabeçalho `Allow` quando só o método está errado. |
 | **Uma pasta de requisições `.http`** | Cada endpoint tem um arquivo pronto para rodar no editor, separado por recurso, para testar sem depender da tela. |
 | **`.gitattributes` com `*.sh eol=lf`** | No Windows o Git converte quebras de linha para CRLF, e scripts com CRLF quebram dentro dos containers Linux. |
 
@@ -419,17 +481,21 @@ frontend/src/app/
 - **`service/programador_service_test.go`:** espaços sobrando no nome são limpos; ID e nome inválidos devolvem os dois erros de uma vez; ID repetido dá conflito; editar ou excluir quem não existe dá 404; lista em ordem alfabética.
 - **`service/log_service_test.go`:** o log guarda o nome do programador e o horário da API; aceita `timestamp` do passado e recusa futuro ou fora do formato; programador não cadastrado é recusado; um log com 7 problemas devolve os 7; falha da IA é aceita sem consumo; ordem, filtro por programador e limite.
 - **`web/programador_log_controller_test.go`:** o CRUD inteiro em sequência (201, 409, 200, 404, 204), cadastro vazio com os dois erros, `POST` e `GET /logs`, log vazio com os 5 obrigatórios, **413** para corpo acima de 1 MB e CORS liberando `PUT` e `DELETE`.
+- **`web/codigos_erro_test.go`:** os 10 erros da API, cada um com o status e o `code` certos (validação, JSON quebrado, 413, mês inválido, sem dados, programador inexistente, 409 de evento e de programador, rota inexistente e 405 com o cabeçalho `Allow`).
 - **`web/documentacao_test.go`:** `GET /openapi.yaml` responde 200, como YAML, com os endpoints do case.
 - **`dynamo/*_dao_test.go` (integração):** gravam no LocalStack. Eventos: ordem dos recentes, as duas páginas com `ExclusiveStartKey`, filtro por mês (um evento de 30/11 às 23:59 fica fora de dezembro), `Ping` e a **transação que barra o duplicado**. Programadores: o CRUD com as condições do DynamoDB (repetido e inexistente). Logs: três envios no mesmo segundo saem na ordem certa dos milissegundos. Só rodam com `DYNAMODB_ENDPOINT` definido.
 
 ### Frontend
 
-53 testes unitários, todos passando:
+67 testes unitários, todos passando:
 
 - **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar; **Carregar mais** aparece só com `next_token`, junta a próxima página e some na última.
 - **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, 5 eventos por página, `next_token` na URL e `developer_id` escapado.
 - **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
-- **`app.spec`:** a barra lateral com as 6 telas.
+- **`app.spec`:** a barra lateral com as 8 telas.
+- **`erros/traduzir-erro.spec`:** a mensagem vem do código quando ele existe (e diferencia dois 404), cai no status quando não existe, trata a API fora do ar e status desconhecido, e junta os campos recusados numa frase.
+- **`pagina-simular-erros.spec`:** um cartão por cenário; o evento inválido mostra status, código, mensagem e campos; o repetido manda duas vezes e mostra o 409.
+- **`pagina-estudos.spec`:** lista os temas, toda pergunta de múltipla escolha aponta para uma opção que existe, o placar conta o acerto e a resposta modelo abre.
 - **`pagina-documentacao.spec`:** o iframe abre o Swagger do próprio frontend e o link aponta para o `openapi.yaml` da API.
 - **`pagina-tabela.spec`:** o iframe e o link apontam para o dynamodb-admin.
 - **`pagina-chat.spec`:** o select lista os programadores e começa pelo primeiro; sem ninguém cadastrado, não deixa enviar; a resposta vira um `POST /events` no formato do case e um `POST /logs` com o mesmo `event_id`, para o programador escolhido; falha da IA grava só o log, com custo zero; API fora do ar ou log não salvo aparecem na mensagem.
@@ -473,6 +539,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 17. **Select no Consumo e aba Tabela.** O Developer ID do Consumo virou um select alimentado pelo `GET /developers`. Entrou a aba **Tabela**, com um iframe do dynamodb-admin (um quarto container no compose) para ver as tabelas do DynamoDB pela tela.
 18. **Diferenciais e dados de exemplo automáticos.** Entraram todos os diferenciais que faltavam: 409 para evento duplicado (tabela `event_ids` e transação), paginação com `next_token` e "Carregar mais", graceful shutdown com timeouts, OpenAPI com Swagger, Makefile e CI no GitHub Actions. O seed virou um serviço do compose e passou a gravar também os logs, então o projeto já sobe com dados. Testado do zero: `docker compose down`, `up --build`, as telas no navegador, os testes de integração contra o LocalStack e a API desligando em 0,7 s no `stop`.
 19. **Documentação na barra lateral e pasta `types`.** O Swagger saiu do container próprio (porta 8002) e virou a aba Documentação da API: a API serve o `openapi.yaml` e o front traz o Swagger UI. Os tipos saíram de um arquivo único (`tipos.ts`) para a pasta `ts/types/`, um arquivo por assunto.
+20. **Códigos de erro, Simular erros e Estudos.** Toda resposta de erro da API ganhou um `code` (mantendo a lista `errors` do case), e rota inexistente e método errado passaram a responder em JSON (404 e 405). No front, a pasta `ts/erros/` concentra a tradução de cada código numa mensagem de tela. A aba Simular erros dispara 12 requisições erradas e mostra como cada uma é tratada; a aba Estudos (temporária) reúne 22 temas com resumo e perguntas para a entrevista.
 ---
 
 ## Como usei IA

@@ -4,7 +4,7 @@ import { provideRouter } from '@angular/router';
 import { App } from './app';
 
 describe('App (estrutura)', () => {
-  it('mostra o nome do app e o menu lateral com as quatro telas', () => {
+  it('mostra o nome do app e o menu lateral com as 8 telas', () => {
     TestBed.configureTestingModule({ imports: [App], providers: [provideRouter([])] });
     const fixture = TestBed.createComponent(App);
     fixture.detectChanges();
@@ -19,6 +19,8 @@ describe('App (estrutura)', () => {
       ['Logs', '/logs'],
       ['Tabela', '/tabela'],
       ['Documentação da API', '/documentacao'],
+      ['Simular erros', '/simular-erros'],
+      ['Estudos', '/estudos'],
     ]);
   });
 });

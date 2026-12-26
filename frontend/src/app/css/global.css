@@ -10,6 +10,8 @@
 @import "./cadastro.css"; /* tela Cadastrar programadores */
 @import "./logs.css";    /* tela de logs */
 @import "./tabela.css";  /* telas Tabela e Documentação (iframes) */
+@import "./erros.css";   /* tela Simular erros */
+@import "./estudos.css"; /* tela Estudos (temporária) */
 
 /* Cores e fonte do projeto. Viram variáveis CSS: var(--color-violeta), etc. */
 @theme {

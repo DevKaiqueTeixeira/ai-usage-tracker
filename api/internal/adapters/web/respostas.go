@@ -22,38 +22,35 @@ func lerJSON(w http.ResponseWriter, r *http.Request, destino any) bool {
 
 	var grandeDemais *http.MaxBytesError
 	if errors.As(err, &grandeDemais) {
-		responderJSON(w, http.StatusRequestEntityTooLarge, novoErrosResponse([]domain.ErroCampo{
-			{Campo: "body", Mensagem: "deve ter no máximo 1 MB"},
-		}))
+		responderJSON(w, http.StatusRequestEntityTooLarge, novoErro(CodigoCorpoGrande, "o corpo da requisição passou de 1 MB",
+			[]domain.ErroCampo{{Campo: "body", Mensagem: "deve ter no máximo 1 MB"}}))
 		return false
 	}
-	responderJSON(w, http.StatusBadRequest, novoErrosResponse([]domain.ErroCampo{
-		{Campo: "body", Mensagem: "JSON inválido"},
-	}))
+	responderJSON(w, http.StatusBadRequest, novoErro(CodigoJSONInvalido, "o corpo da requisição não é um JSON válido",
+		[]domain.ErroCampo{{Campo: "body", Mensagem: "JSON inválido"}}))
 	return false
 }
 
-// responderErro traduz os erros do núcleo em status HTTP. Vale para todas as controllers.
+// responderErro traduz os erros do núcleo em status HTTP e código de erro (codigos_erro.go).
+// Vale para todas as controllers.
 func responderErro(w http.ResponseWriter, r *http.Request, log *slog.Logger, err error) {
 	var validacao *domain.ErroValidacao
 	switch {
 	case errors.As(err, &validacao):
-		responderJSON(w, http.StatusBadRequest, novoErrosResponse(validacao.Erros))
+		responderJSON(w, http.StatusBadRequest, novoErro(CodigoValidacao, "a requisição tem erros de validação", validacao.Erros))
 	case errors.Is(err, domain.ErrNaoEncontrado):
-		responderJSON(w, http.StatusNotFound, MensagemResponse{Message: "developer sem dados"})
+		responderJSON(w, http.StatusNotFound, novoErro(CodigoSemDados, "developer sem dados", nil))
 	case errors.Is(err, domain.ErrProgramadorNaoEncontrado):
-		responderJSON(w, http.StatusNotFound, MensagemResponse{Message: domain.ErrProgramadorNaoEncontrado.Error()})
+		responderJSON(w, http.StatusNotFound, novoErro(CodigoProgramadorInexistente, domain.ErrProgramadorNaoEncontrado.Error(), nil))
 	case errors.Is(err, domain.ErrEventoDuplicado):
-		responderJSON(w, http.StatusConflict, novoErrosResponse([]domain.ErroCampo{
-			{Campo: "event_id", Mensagem: "já foi registrado: o evento não foi gravado de novo"},
-		}))
+		responderJSON(w, http.StatusConflict, novoErro(CodigoEventoDuplicado, "esse event_id já foi gravado",
+			[]domain.ErroCampo{{Campo: "event_id", Mensagem: "já foi registrado: o evento não foi gravado de novo"}}))
 	case errors.Is(err, domain.ErrProgramadorJaExiste):
-		responderJSON(w, http.StatusConflict, novoErrosResponse([]domain.ErroCampo{
-			{Campo: "developer_id", Mensagem: "já existe um programador com esse ID"},
-		}))
+		responderJSON(w, http.StatusConflict, novoErro(CodigoProgramadorDuplicado, "esse ID de programador já existe",
+			[]domain.ErroCampo{{Campo: "developer_id", Mensagem: "já existe um programador com esse ID"}}))
 	default:
 		log.Error("erro inesperado", "metodo", r.Method, "caminho", r.URL.Path, "erro", err)
-		responderJSON(w, http.StatusInternalServerError, MensagemResponse{Message: "erro interno"})
+		responderJSON(w, http.StatusInternalServerError, novoErro(CodigoInterno, "erro interno", nil))
 	}
 }
 
@@ -87,25 +84,16 @@ func responderJSON(w http.ResponseWriter, status int, corpo any) {
 	_ = json.NewEncoder(w).Encode(corpo)
 }
 
-// ---------- Formatos de erro, comuns a todos os endpoints ----------
-
-type ErroCampoResponse struct {
-	Field   string `json:"field"`
-	Message string `json:"message"`
-}
-
-type ErrosResponse struct {
-	Errors []ErroCampoResponse `json:"errors"`
-}
-
+// MensagemResponse é a resposta de sucesso do /health ({"message": "ok"}).
 type MensagemResponse struct {
 	Message string `json:"message"`
 }
 
-func novoErrosResponse(erros []domain.ErroCampo) ErrosResponse {
-	resposta := ErrosResponse{Errors: make([]ErroCampoResponse, len(erros))}
-	for i, e := range erros {
-		resposta.Errors[i] = ErroCampoResponse{Field: e.Campo, Message: e.Mensagem}
+// novoErro monta o corpo de erro (formato em codigos_erro.go).
+func novoErro(codigo, mensagem string, campos []domain.ErroCampo) ErroResponse {
+	resposta := ErroResponse{Code: codigo, Message: mensagem}
+	for _, c := range campos {
+		resposta.Errors = append(resposta.Errors, ErroCampoResponse{Field: c.Campo, Message: c.Mensagem})
 	}
 	return resposta
 }

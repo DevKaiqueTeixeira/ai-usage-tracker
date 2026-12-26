@@ -51,7 +51,7 @@ func (c *LogController) listar(w http.ResponseWriter, r *http.Request) {
 	if texto := r.URL.Query().Get("limit"); texto != "" {
 		numero, err := strconv.Atoi(texto)
 		if err != nil || numero == 0 {
-			responderJSON(w, http.StatusBadRequest, novoErrosResponse([]domain.ErroCampo{
+			responderJSON(w, http.StatusBadRequest, novoErro(CodigoValidacao, "a requisição tem erros de validação", []domain.ErroCampo{
 				{Campo: "limit", Mensagem: "deve ser um inteiro entre 1 e 200"},
 			}))
 			return

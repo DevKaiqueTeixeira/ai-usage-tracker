@@ -24,7 +24,7 @@ func novoServidorCompleto() http.Handler {
 	NovoEventoController(service.NovoEventoService(memoria.NovoEventoDAO(), time.Now), log).Rotas(mux)
 	NovoProgramadorController(service.NovoProgramadorService(programadores), log).Rotas(mux)
 	NovoLogController(service.NovoLogService(memoria.NovoLogDAO(), programadores, time.Now), log).Rotas(mux)
-	return CORS([]string{"http://localhost:4200"})(mux)
+	return CORS([]string{"http://localhost:4200"})(Rotas(mux))
 }
 
 func TestCRUDDeProgramadores(t *testing.T) {
@@ -53,7 +53,7 @@ func TestCRUDDeProgramadores(t *testing.T) {
 func TestCriarProgramadorVazioDevolveOsDoisErros(t *testing.T) {
 	resp := requisitar(novoServidorCompleto(), http.MethodPost, "/developers", `{"developer_id":" ","name":""}`)
 
-	var erros ErrosResponse
+	var erros ErroResponse
 	_ = json.Unmarshal(resp.Body.Bytes(), &erros)
 	if resp.Code != http.StatusBadRequest || len(erros.Errors) != 2 {
 		t.Fatalf("status = %d, erros = %+v", resp.Code, erros.Errors)
@@ -82,7 +82,7 @@ func TestPostLogEListagem(t *testing.T) {
 func TestPostLogVazioDevolveTodosOsObrigatorios(t *testing.T) {
 	resp := requisitar(novoServidorCompleto(), http.MethodPost, "/logs", `{}`)
 
-	var erros ErrosResponse
+	var erros ErroResponse
 	_ = json.Unmarshal(resp.Body.Bytes(), &erros)
 	if resp.Code != http.StatusBadRequest || len(erros.Errors) != 5 {
 		t.Fatalf("status = %d, erros = %+v", resp.Code, erros.Errors)

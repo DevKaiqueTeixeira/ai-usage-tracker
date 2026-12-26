@@ -100,7 +100,7 @@ describe('PaginaConsumo', () => {
     responder(null, EVENTOS, 500);
 
     const erro = tela.querySelector('.estado-erro');
-    expect(texto(erro)).toContain('erro 500');
+    expect(texto(erro)).toContain('Erro interno');
 
     erro!.querySelector('button')!.click();
     fixture.detectChanges();

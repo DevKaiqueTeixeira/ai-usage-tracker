@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable, finalize } from 'rxjs';
 
-import { descreverErroApi } from './services/erros-api';
+import { descreverErroApi } from './erros';
 import { ProgramadoresService } from './services/programadores.service';
 import { Programador } from './types';
 

@@ -1,0 +1,82 @@
+<!--
+  Tela Simular erros: um cartão por cenário, com o botão que dispara a requisição errada.
+  Lógica: ts/pagina-simular-erros.ts | Cenários: ts/erros/cenarios.ts | Estilos: css/erros.css
+-->
+<div class="coluna coluna-larga tela">
+  <h1 class="tela-titulo">Simular erros</h1>
+  <p class="tela-texto">
+    Cada botão manda para a API uma requisição errada de propósito. Embaixo aparecem o <strong>status HTTP</strong>,
+    o <strong>código</strong> que a API devolve e a <strong>mensagem</strong> que a tela mostra, traduzida pela pasta
+    <code>ts/erros/</code>.
+  </p>
+  <div class="erros-topo">
+    <button type="button" class="botao botao-primario" (click)="simularTodos()">Simular todos</button>
+  </div>
+
+  <ul class="erros-lista">
+    @for (cenario of cenarios; track cenario.id) {
+      @let resultado = resultados()[cenario.id];
+      <li class="erro-cartao">
+        <div class="erro-cabeca">
+          <div>
+            <h2 class="erro-titulo">{{ cenario.titulo }}</h2>
+            <p class="erro-explicacao">{{ cenario.explicacao }}</p>
+          </div>
+          <button
+            type="button"
+            class="botao botao-secundario"
+            [disabled]="enviando()[cenario.id]"
+            (click)="simular(cenario)"
+          >
+            {{ enviando()[cenario.id] ? 'Enviando…' : 'Simular erro' }}
+          </button>
+        </div>
+
+        <p class="erro-requisicao">
+          <span class="erro-metodo">{{ cenario.metodo }}</span>
+          <code>{{ cenario.url }}</code>
+        </p>
+        @if (corpoEnviado(cenario); as corpo) {
+          <pre class="erro-json">{{ corpo }}</pre>
+        }
+        <p class="erro-esperado">
+          Esperado: <strong>{{ cenario.statusEsperado }}</strong>
+          @if (cenario.codigoEsperado) {
+            · <code>{{ cenario.codigoEsperado }}</code>
+          }
+        </p>
+
+        @if (resultado) {
+          <div class="erro-resultado" [class.erro-resultado-ok]="resultado.conforme" role="status">
+            <p class="erro-linha">
+              <span class="erro-status">{{ resultado.status }}</span>
+              @if (resultado.erro?.codigo) {
+                <code>{{ resultado.erro?.codigo }}</code>
+              }
+              <span class="erro-conforme">{{ resultado.conforme ? '✓ como esperado' : '✗ diferente do esperado' }}</span>
+            </p>
+
+            @if (resultado.erro; as erro) {
+              <p class="erro-tela-titulo">Na tela: {{ erro.titulo }}</p>
+              <p class="erro-tela-mensagem">{{ erro.mensagem }}</p>
+              @if (erro.campos.length) {
+                <ul class="erro-campos">
+                  @for (campo of erro.campos; track campo.field) {
+                    <li><code>{{ campo.field }}</code> {{ campo.message }}</li>
+                  }
+                </ul>
+              }
+            } @else {
+              <p class="erro-tela-mensagem">A API aceitou a requisição (não deu erro).</p>
+            }
+
+            <details class="erro-detalhes">
+              <summary>Resposta da API (JSON)</summary>
+              <pre class="erro-json">{{ json(resultado.resposta) }}</pre>
+            </details>
+          </div>
+        }
+      </li>
+    }
+  </ul>
+</div>

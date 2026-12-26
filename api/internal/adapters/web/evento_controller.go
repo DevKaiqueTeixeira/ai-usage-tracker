@@ -45,7 +45,7 @@ func (c *EventoController) criarEvento(w http.ResponseWriter, r *http.Request) {
 	cmd := req.ParaComando()
 	erros := juntarErros(req.Validar(), c.servico.Validar(cmd))
 	if len(erros) > 0 {
-		responderJSON(w, http.StatusBadRequest, novoErrosResponse(erros))
+		responderJSON(w, http.StatusBadRequest, novoErro(CodigoValidacao, "a requisição tem erros de validação", erros))
 		return
 	}
 
@@ -63,7 +63,7 @@ func (c *EventoController) listarEventos(w http.ResponseWriter, r *http.Request)
 	if texto := r.URL.Query().Get("limit"); texto != "" {
 		numero, err := strconv.Atoi(texto)
 		if err != nil {
-			responderJSON(w, http.StatusBadRequest, novoErrosResponse([]domain.ErroCampo{
+			responderJSON(w, http.StatusBadRequest, novoErro(CodigoValidacao, "a requisição tem erros de validação", []domain.ErroCampo{
 				{Campo: "limit", Mensagem: "deve ser um inteiro entre 1 e 100"},
 			}))
 			return
@@ -78,7 +78,7 @@ func (c *EventoController) listarEventos(w http.ResponseWriter, r *http.Request)
 	if token := r.URL.Query().Get("next_token"); token != "" {
 		chave, ok := decodificarToken(token)
 		if !ok {
-			responderJSON(w, http.StatusBadRequest, novoErrosResponse([]domain.ErroCampo{
+			responderJSON(w, http.StatusBadRequest, novoErro(CodigoValidacao, "a requisição tem erros de validação", []domain.ErroCampo{
 				{Campo: "next_token", Mensagem: "inválido: use o next_token devolvido pela página anterior"},
 			}))
 			return
@@ -116,7 +116,7 @@ func (c *EventoController) resumo(w http.ResponseWriter, r *http.Request) {
 func (c *EventoController) saude(w http.ResponseWriter, r *http.Request) {
 	if err := c.servico.Saude(r.Context()); err != nil {
 		c.log.Error("health falhou", "erro", err)
-		responderJSON(w, http.StatusServiceUnavailable, MensagemResponse{Message: "armazenamento indisponível"})
+		responderJSON(w, http.StatusServiceUnavailable, novoErro(CodigoBancoIndisponivel, "armazenamento indisponível", nil))
 		return
 	}
 	responderJSON(w, http.StatusOK, MensagemResponse{Message: "ok"})

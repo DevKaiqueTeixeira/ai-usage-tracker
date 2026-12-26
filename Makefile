@@ -10,7 +10,7 @@ GO ?= go
 help: ## Mostra os comandos
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  make %-16s %s\n", $$1, $$2}'
 
-up: ## Sobe tudo (LocalStack, API, front, seed, dynamo-ui e Swagger) em segundo plano
+up: ## Sobe tudo (LocalStack, API, front, seed e dynamo-ui) em segundo plano
 	docker compose up --build -d
 
 down: ## Derruba tudo (os dados do LocalStack somem)

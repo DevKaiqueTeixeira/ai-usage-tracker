@@ -4,7 +4,7 @@ import { Subscription, forkJoin } from 'rxjs';
 
 import { CardsResumo } from './cards-resumo';
 import { ConsumoService, LIMITE_EVENTOS } from './services/consumo.service';
-import { descreverErroApi } from './services/erros-api';
+import { descreverErroApi } from './erros';
 import { ProgramadoresService } from './services/programadores.service';
 import { formatarMes, mesAtual } from './formatacao';
 import { ListaEventos } from './lista-eventos';

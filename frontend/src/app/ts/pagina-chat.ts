@@ -17,7 +17,7 @@ import { Observable, catchError, finalize, map, of, switchMap } from 'rxjs';
 
 import { ChatService } from './services/chat.service';
 import { ConsumoService } from './services/consumo.service';
-import { descreverErroApi } from './services/erros-api';
+import { descreverErroApi } from './erros';
 import { formatarDolar, formatarQuantidade } from './formatacao';
 import { TrechoGasto, resumirConsumo } from './resumo-chat';
 import { AI_PROVIDERS, EFFORT_LEVELS, findLevel, findProvider } from './dados';

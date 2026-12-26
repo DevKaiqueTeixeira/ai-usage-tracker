@@ -3,7 +3,7 @@ import { Component, DestroyRef, computed, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Subscription } from 'rxjs';
 
-import { descreverErroApi } from './services/erros-api';
+import { descreverErroApi } from './erros';
 import { findLevel } from './dados';
 import { formatarDataHora, formatarDolar, formatarQuantidade } from './formatacao';
 import { LIMITE_LOGS, LogsService } from './services/logs.service';
