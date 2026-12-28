@@ -12,6 +12,20 @@ Para o backend, eu estudava bastante arquitetura hexagonal e SOLID em Java. Como
 
 O registro detalhado de cada etapa está em [Como usei IA — detalhes](#como-usei-ia--detalhes) e no [Histórico do processo](#histórico-do-processo).
 
+## Aprendizados
+
+Meus aprendizados neste projeto foram inúmeros. Eu tinha pouca experiência com Docker, mas usei este projeto para aprender, e é bem mais tranquilo do que eu achava. Antes eu fazia os runs manualmente em cada porta; agora entendi tudo. Foi muito bom para reforçar meus conhecimentos em montar os containers.
+
+Aprendi também algumas formas diferentes de trabalhar, como o curl e o `seed.sh` para subir os dados. Eu usava bastante dado "mockado", mas desse jeito é bem melhor, porque os dados ficam junto ao banco de dados. Conheci também o Makefile, que junta os comandos do dia a dia em atalhos curtos (`make up`, `make demo`, `make test`).
+
+Com pipelines de CI/CD eu já tinha tido contato, mas montar essa do zero foi muito prazeroso. Eu queria fazer a parte do deploy também, para deixar completo. Independentemente do resultado do case, vou subir este projeto para o meu portfólio.
+
+A documentação OpenAPI/Swagger eu já tinha usado no trabalho, mas nunca tinha criado uma. Ficou muito boa, e dá para usar também no Insomnia ou no Postman para testar as APIs. Já consigo imaginar um ambiente funcionando com essa documentação.
+
+Por último, o DynamoDB usando o LocalStack. Eu não tinha tido essa experiência de simular um serviço da AWS localmente e de graça. Antes eu usava Postgres ou Supabase nas minhas aplicações, então ficou bem melhor agora.
+
+Com mais tempo, eu colocaria autenticação na API e faria o deploy na AWS, com uma esteira de CD completa.
+
 São três partes (mais duas ferramentas de apoio), que sobem juntas com `docker compose up`:
 
 | Parte | Tecnologia | Endereço |
@@ -46,7 +60,7 @@ docker compose restart localstack && docker compose up -d --force-recreate seed
 
 O seed também pode rodar à mão, com a API no ar: `./scripts/seed.sh` (no Windows, pelo Git Bash). Rodar de novo não duplica nada: os eventos voltam 409 e os logs só entram se ainda não houver nenhum.
 
-**Atalhos:** o [`Makefile`](Makefile) tem `make up`, `make down`, `make reset`, `make logs`, `make test` e outros (`make` mostra a lista). No Windows, o `make` vem com o Git Bash ou com `winget install ezwinports.make`.
+**Atalhos:** o [`Makefile`](Makefile) tem `make up`, `make down`, `make reset`, `make logs`, `make test` e os comandos de demonstração (`make demo`, `make evento`, `make evento-invalido`, `make erros`…). Rodar só `make` mostra a lista. No Windows, o `make` não vem instalado: use `winget install ezwinports.make` e abra um terminal novo. Sem ele, cada comando do Makefile funciona colado direto no terminal.
 
 As portas 4200, 4566, 8001 e 8080 precisam estar livres.
 
@@ -101,6 +115,23 @@ cd frontend && npm test -- --watch=false --browsers=ChromeHeadless   # frontend 
 Com o projeto no ar (`docker compose up --build`), a API responde em `http://localhost:8080`. Os comandos abaixo são para um terminal **bash** (Git Bash, Linux ou macOS). No PowerShell, as aspas do JSON dão trabalho: use o Git Bash, os arquivos `.http` da pasta [`requisicoes/`](requisicoes/README.md) ou o botão "Try it out" da aba **Documentação da API**.
 
 As respostas mostradas são as reais, com o seed já gravado.
+
+**Atalho:** os mesmos cenários estão prontos no Makefile, que chama o [`scripts/demo.sh`](scripts/demo.sh) e mostra o que foi enviado, o status e a resposta:
+
+| Comando | O que faz |
+|---|---|
+| `make demo` | Roteiro da apresentação: `/health`, um evento válido (201), o resumo do mês e um evento inválido (400) |
+| `make evento` | Um evento válido, com `event_id` novo e horário de agora (201) |
+| `make evento-invalido` | Um evento com 6 erros (400 com todos) |
+| `make evento-repetido` | Reenvia um `event_id` do seed (409) |
+| `make json-quebrado` / `make mes-invalido` | 400 `INVALID_JSON` / 400 no `month` |
+| `make sem-dados` / `make rota-inexistente` | 404 `NO_DATA` / 404 `ROUTE_NOT_FOUND` |
+| `make erros` | Todos os erros acima, um atrás do outro |
+| `make resumo DEV=dev-456 MES=2026-11` | Resumo de um mês (sem `MES`, o mês atual) |
+| `make eventos DEV=dev-123 LIMITE=5` | Eventos mais recentes |
+| `make requisicoes` | Últimas requisições que a API respondeu, com status e código de erro |
+
+Sem o `make`, o script roda sozinho: `sh scripts/demo.sh evento-invalido`.
 
 ### 1. Registrar um evento — `POST /events` → 201
 
@@ -703,6 +734,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 20. **Códigos de erro, Simular erros e Estudos.** Toda resposta de erro da API ganhou um `code` (mantendo a lista `errors` do case), e rota inexistente e método errado passaram a responder em JSON (404 e 405). No front, a pasta `ts/erros/` concentra a tradução de cada código numa mensagem de tela. A aba Simular erros dispara 12 requisições erradas e mostra como cada uma é tratada; a aba Estudos (temporária) reúne 22 temas com resumo e perguntas para a entrevista.
 21. **Requisições da API na aba Logs.** Os erros do seed (3 eventos inválidos e 1 repetido) só apareciam no terminal. Agora a API grava cada requisição respondida na tabela `api_logs`, com o status, o `code` e os campos recusados, e a aba Logs ganhou a visão **Requisições da API** (`GET /request-logs`), com o resumo por status e o filtro "só os erros". Ao subir do zero, ela já mostra os 400 e o 409 do seed.
 22. **Exemplos de uso da API no README.** O case pede exemplos de uso no README, e ele só apontava para a pasta `requisicoes/` e para o Swagger. Entrou a seção com os `curl` de cada endpoint do case e as respostas reais (201, 409, 400 com todos os erros, resumo, paginação com `next_token`, 404).
+23. **Aprendizados e comandos de demonstração.** Entraram no topo do README os textos "Como usei a IA" e "Aprendizados", escritos por mim. O Makefile ganhou os comandos de demonstração (`make demo`, `make evento`, `make evento-invalido`, `make erros`, `make resumo`…), que chamam o novo `scripts/demo.sh`. Também foi corrigida a informação de que o `make` vem com o Git Bash: no Windows, ele precisa ser instalado.
 ---
 
 ## Como usei IA — detalhes

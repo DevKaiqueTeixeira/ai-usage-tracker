@@ -1,3 +1,6 @@
 # Scripts shell rodam dentro de containers Linux: precisam de fim de linha LF.
 # Com CRLF (padrão do Windows) o bash quebra com "$'\r': command not found".
 *.sh text eol=lf
+
+# O make do Linux (CI) e o do Windows leem o Makefile com LF sem problema.
+Makefile text eol=lf
