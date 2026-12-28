@@ -11,7 +11,8 @@
 @import "./logs.css";    /* tela de logs */
 @import "./tabela.css";  /* telas Tabela e Documentação (iframes) */
 @import "./erros.css";   /* tela Simular erros */
-@import "./estudos.css"; /* tela Estudos (temporária) */
+@import "./dados.css"; /* tela Visão de dados */
+@import "./comandos.css"; /* tela Comandos Makefile */
 
 /* Cores e fonte do projeto. Viram variáveis CSS: var(--color-violeta), etc. */
 @theme {
@@ -33,9 +34,11 @@
   --color-ia-devin: #ddd6fe;
 
   /* Uma cor fixa por ferramenta do case (tela de consumo) */
-  --color-ferramenta-devin: #6d28d9;
-  --color-ferramenta-copilot: #000000;
-  --color-ferramenta-bedrock: #a78bfa;
+  /* Uma cor por ferramenta, a mesma em todas as telas e gráficos. Trio validado para
+     daltonismo (todos os pares distinguíveis) com o validate_palette da skill de dataviz. */
+  --color-ferramenta-devin: #6a4ce2;   /* violeta */
+  --color-ferramenta-copilot: #f47230; /* laranja */
+  --color-ferramenta-bedrock: #00b894; /* verde-água */
 }
 
 html,

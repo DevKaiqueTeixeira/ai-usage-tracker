@@ -1,6 +1,6 @@
 /*
  * Estilos comuns às telas: estrutura, barra lateral com o menu, coluna central, botões e dica.
- * Estilos de cada tela: consumo.css, chat.css, cadastro.css, logs.css, tabela.css, erros.css e estudos.css.
+ * Estilos de cada tela: consumo.css, chat.css, cadastro.css, logs.css, tabela.css, erros.css, dados.css e comandos.css.
  */
 
 /* ---------- Estrutura ---------- */
@@ -20,7 +20,8 @@ app-pagina-logs,
 app-pagina-tabela,
 app-pagina-documentacao,
 app-pagina-simular-erros,
-app-pagina-estudos {
+app-pagina-dados,
+app-pagina-comandos {
   display: flex;
   flex: 1;
   flex-direction: column;
@@ -35,7 +36,8 @@ app-pagina-consumo,
 app-pagina-programadores,
 app-pagina-logs,
 app-pagina-simular-erros,
-app-pagina-estudos {
+app-pagina-dados,
+app-pagina-comandos {
   overflow-y: auto;
 }
 
@@ -63,7 +65,8 @@ app-pagina-estudos {
   app-pagina-tabela,
   app-pagina-documentacao,
   app-pagina-simular-erros,
-  app-pagina-estudos {
+  app-pagina-dados,
+app-pagina-comandos {
     margin: 0.5rem 0.5rem 0.5rem 0;
     border-radius: 1rem;
   }

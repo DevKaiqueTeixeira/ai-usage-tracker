@@ -1,0 +1,403 @@
+/*
+ * Estilos da tela Visão de dados (html/pagina-dados.html).
+ * As cores das ferramentas vêm de [data-ferramenta] (consumo.css), que usa as variáveis de global.css.
+ * Regras dos gráficos (skill de dataviz): barras finas com ponta arredondada de 4px, 2px de
+ * espaço entre segmentos, grade bem clara, textos sempre na cor de texto (nunca na cor da série).
+ */
+
+/* ---------- Indicadores ---------- */
+
+.kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 0.75rem;
+  margin-top: 1.5rem;
+}
+
+.kpi {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  padding: 1rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 0.75rem;
+}
+
+.kpi-rotulo {
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.kpi-valor {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.kpi-destaque {
+  border-color: transparent;
+  background: var(--color-lavanda);
+}
+
+.kpi-destaque .kpi-valor {
+  color: var(--color-violeta-escuro);
+}
+
+.kpis-pequenos {
+  margin-top: 1rem;
+}
+
+.kpis-pequenos .kpi {
+  padding: 0.75rem;
+}
+
+.kpis-pequenos .kpi-valor {
+  font-size: 18px;
+}
+
+/* ---------- Legenda ---------- */
+
+.legenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.25rem;
+  margin-top: 1.75rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.legenda li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.amostra {
+  display: inline-block;
+  width: 0.75rem;
+  height: 0.75rem;
+  border-radius: 3px;
+  flex: none;
+}
+
+/* ---------- Painéis ---------- */
+
+.painel-grid {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+  margin-top: 1rem;
+}
+
+@media (min-width: 960px) {
+  .painel-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+  .painel-largo {
+    grid-column: 1 / -1;
+  }
+}
+
+.painel {
+  min-width: 0;
+  padding: 1.25rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 1rem;
+}
+
+.painel-titulo {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.painel-subtitulo {
+  margin-top: 1.25rem;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.painel-texto {
+  margin-top: 0.25rem;
+  font-size: 13px;
+  color: var(--color-grafite);
+}
+
+.painel-vazio {
+  margin-top: 1rem;
+  font-size: 14px;
+  color: var(--color-grafite);
+}
+
+.sub-inline {
+  font-weight: 400;
+  color: var(--color-grafite);
+}
+
+.grafico {
+  position: relative;
+}
+
+/* ---------- Colunas (gasto por dia) ---------- */
+
+.grafico-colunas {
+  display: flex;
+  gap: 0.5rem;
+  margin-top: 1.25rem;
+  height: 14rem;
+  padding-bottom: 1.5rem; /* espaço dos rótulos do eixo x */
+}
+
+.eixo-y {
+  position: relative;
+  width: 4rem;
+  flex: none;
+}
+
+.marca-y {
+  position: absolute;
+  right: 0;
+  transform: translateY(50%);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-grafite);
+}
+
+.area-colunas {
+  position: relative;
+  display: flex;
+  flex: 1;
+  align-items: flex-end;
+  gap: 2px;
+  border-bottom: 1px solid #c2c2c2; /* linha de base */
+}
+
+.grade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-top: 1px solid #e7e7e7;
+  pointer-events: none;
+}
+
+.coluna-dia {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  align-items: flex-end;
+  justify-content: center;
+  outline: none;
+}
+
+.coluna-dia:hover,
+.coluna-dia:focus-visible {
+  background: rgb(109 40 217 / 0.06);
+}
+
+.coluna-dia:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--color-violeta);
+}
+
+/* A pilha de segmentos: ponta de cima arredondada, 2px entre as cores */
+.pilha {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 2px;
+  width: min(100%, 1.25rem);
+  min-height: 0;
+  border-radius: 4px 4px 0 0;
+  overflow: hidden;
+}
+
+.pilha .segmento {
+  flex-basis: 0;
+  min-height: 2px;
+}
+
+.rotulo-x {
+  position: absolute;
+  top: calc(100% + 0.375rem);
+  font-size: 11px;
+  white-space: nowrap;
+  color: var(--color-grafite);
+}
+
+/* ---------- Barras horizontais ---------- */
+
+.barras {
+  display: grid;
+  gap: 0.75rem;
+  margin-top: 1.25rem;
+}
+
+.barra-linha {
+  display: grid;
+  grid-template-columns: minmax(6rem, 9rem) 1fr auto;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 14px;
+}
+
+.barra-nome {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.barra-trilho {
+  display: block;
+  height: 0.75rem;
+}
+
+.barra {
+  display: flex;
+  height: 100%;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+}
+
+.barra-pilha {
+  gap: 2px;
+  overflow: hidden;
+  outline: none;
+}
+
+.barra-pilha:focus-visible {
+  box-shadow: 0 0 0 2px var(--color-papel), 0 0 0 4px var(--color-violeta);
+}
+
+.barra-pilha .segmento {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.barra-unica {
+  background: var(--color-ferramenta-devin);
+}
+
+.barra-valor {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* ---------- Saúde da API (cores de status: sempre com ícone e texto) ---------- */
+
+.status-barra {
+  display: flex;
+  gap: 2px;
+  height: 0.75rem;
+  margin-top: 1.25rem;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.status-seg {
+  flex-basis: 0;
+  min-width: 2px;
+}
+
+.status-ok { background: #0aac23; }
+.status-aviso { background: #fbb315; }
+.status-critico { background: #dc3c3d; }
+
+.status-legenda {
+  display: grid;
+  gap: 0.375rem;
+  margin-top: 0.75rem;
+  font-size: 13px;
+}
+
+.status-legenda li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.status-icone {
+  display: inline-grid;
+  place-items: center;
+  width: 1.125rem;
+  height: 1.125rem;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.status-icone.status-aviso {
+  color: #0b0b0b;
+}
+
+.codigos {
+  display: grid;
+  gap: 0.25rem;
+  margin-top: 0.5rem;
+  font-size: 13px;
+}
+
+/* ---------- Dica (tooltip) ---------- */
+
+.dica {
+  position: absolute;
+  z-index: 2;
+  min-width: 10rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid rgb(11 11 11 / 0.1);
+  border-radius: 0.5rem;
+  background: var(--color-papel);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
+  font-size: 12px;
+  transform: translate(-50%, calc(-100% - 0.5rem));
+  pointer-events: none;
+}
+
+.dica-titulo {
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
+.dica-linha {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.dica-linha strong {
+  margin-left: auto;
+  padding-left: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Tabela de cada gráfico ---------- */
+
+.ver-tabela {
+  margin-top: 1rem;
+  font-size: 13px;
+}
+
+.ver-tabela summary {
+  cursor: pointer;
+  color: var(--color-violeta-escuro);
+  font-weight: 500;
+}
+
+.ver-tabela .tabela {
+  margin-top: 0.5rem;
+}
+
+/* O Angular tira os espaços entre elementos: o espaçamento fica no CSS */
+.codigos li {
+  display: flex;
+  align-items: baseline;
+  gap: 0.375rem;
+}
+
+.sub-inline {
+  margin-left: 0.25rem;
+}
+
+.kpis-pequenos {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}

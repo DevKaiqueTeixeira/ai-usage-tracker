@@ -3,7 +3,8 @@ import { Routes } from '@angular/router';
 import { PaginaChat } from './pagina-chat';
 import { PaginaConsumo } from './pagina-consumo';
 import { PaginaDocumentacao } from './pagina-documentacao';
-import { PaginaEstudos } from './pagina-estudos';
+import { PaginaComandos } from './pagina-comandos';
+import { PaginaDados } from './pagina-dados';
 import { PaginaLogs } from './pagina-logs';
 import { PaginaProgramadores } from './pagina-programadores';
 import { PaginaSimularErros } from './pagina-simular-erros';
@@ -19,6 +20,7 @@ export const routes: Routes = [
   { path: 'tabela', component: PaginaTabela, title: 'Tabela · AI Usage Tracker' },
   { path: 'documentacao', component: PaginaDocumentacao, title: 'Documentação · AI Usage Tracker' },
   { path: 'simular-erros', component: PaginaSimularErros, title: 'Simular erros · AI Usage Tracker' },
-  { path: 'estudos', component: PaginaEstudos, title: 'Estudos · AI Usage Tracker' },
+  { path: 'dados', component: PaginaDados, title: 'Visão de dados · AI Usage Tracker' },
+  { path: 'comandos', component: PaginaComandos, title: 'Comandos Makefile · AI Usage Tracker' },
   { path: '**', redirectTo: 'consumo' },
 ];

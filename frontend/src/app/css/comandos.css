@@ -1,0 +1,68 @@
+/*
+ * Estilos da tela Comandos Makefile (html/pagina-comandos.html).
+ */
+
+.comandos-aviso {
+  margin-top: 1.25rem;
+  padding: 0.875rem 1rem;
+  border-radius: 0.75rem;
+  background: var(--color-lavanda);
+  font-size: 14px;
+  color: var(--color-tinta);
+}
+
+.comandos-grupo {
+  margin-top: 2.25rem;
+}
+
+.comandos-titulo {
+  font-size: 18px;
+  font-weight: 600;
+}
+
+.comandos-lista {
+  display: grid;
+  gap: 0.625rem;
+  margin-top: 1rem;
+}
+
+.comando {
+  padding: 0.875rem 1rem;
+  border: 1px solid var(--color-linha);
+  border-radius: 0.75rem;
+}
+
+.comando-topo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.comando-nome {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-violeta-escuro);
+}
+
+.comando-esperado {
+  font-size: 12px;
+  color: var(--color-grafite);
+}
+
+.comando-copiar {
+  margin-left: auto;
+  min-width: 5.5rem;
+}
+
+.comando-descricao {
+  margin-top: 0.375rem;
+  font-size: 14px;
+}
+
+.comando-baixo {
+  margin-top: 0.25rem;
+  font-size: 12px;
+  color: var(--color-grafite);
+  word-break: break-word;
+}

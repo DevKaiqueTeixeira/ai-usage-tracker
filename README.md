@@ -433,12 +433,24 @@ Um cartão por erro que a API pode devolver, com o botão **Simular erro**, que 
 
 Os cenários ficam em [`ts/erros/cenarios.ts`](frontend/src/app/ts/erros/cenarios.ts). É também o jeito mais rápido de mostrar o "evento inválido recebendo 400" na apresentação.
 
-### Estudos (temporária) — `/estudos`
+### Visão de dados (extra) — `/dados`
 
-Material para a entrevista, **não faz parte do case** e será apagado antes da entrega. São 22 temas, separados por grupo (case e apresentação, arquitetura, Go, banco, infraestrutura, Angular e testes). Cada tema tem um resumo para estudar e perguntas: as de múltipla escolha mostram na hora se acertou e explicam; as abertas, como na entrevista, mostram uma resposta modelo e onde ver aquilo no projeto.
+A saúde dos gastos e da API em gráficos, a partir dos mesmos endpoints das outras telas. Tem filtro de período (todos os meses ou um mês):
 
-**Para apagar a aba:** remova `ts/estudos/`, `ts/pagina-estudos.ts` (e o `.spec.ts`), `html/pagina-estudos.html` e `css/estudos.css`; depois tire a rota em `app.routes.ts`, o link em `html/app.html`, o `@import` em `css/global.css`, o seletor em `css/app.css` e a linha em `app.spec.ts`.
+- **Indicadores:** custo total, eventos, custo médio por evento e quantas pessoas tiveram consumo.
+- **Gasto por dia:** colunas empilhadas por ferramenta, com os dias sem gasto zerados, para ver a tendência.
+- **Custo por ferramenta:** parte de cada uma no custo e, na tabela, o **custo médio por unidade** (US$ por ACU, por requisição e por mil tokens). A quantidade nunca é somada entre ferramentas, porque a unidade é diferente.
+- **Custo por pessoa:** quem mais gastou, com a divisão por ferramenta.
+- **Saúde da API:** taxa de sucesso, tempo médio e o tempo em que 95% das requisições responderam (p95), a divisão 2xx / 4xx / 5xx e os códigos de erro mais comuns, lidos do `GET /request-logs`.
+- **Taxa de resposta por IA:** no chat simulado, quantas mensagens cada IA respondeu.
 
+Cada gráfico mostra os valores ao passar o mouse (ou ao focar com o Tab) e tem um **"Ver em tabela"** com os mesmos números. Os gráficos são HTML e CSS puros, sem biblioteca. As cores seguiram a skill de dataviz: as três ferramentas ganharam um trio validado para daltonismo (violeta, laranja e verde-água), a cor segue a ferramenta em todas as telas, e as cores de status (verde, âmbar e vermelho) vêm sempre com ícone e texto.
+
+Os cálculos ficam em [`ts/analise.ts`](frontend/src/app/ts/analise.ts), funções puras testadas sozinhas. **Limitação:** não existe endpoint de "todos os eventos", então a tela busca os eventos de cada programador cadastrado (seguindo o `next_token`). Quem tem eventos mas não está em `/developers` não entra nos gráficos. Com muito volume, o certo seria um endpoint de agregação na API.
+
+### Comandos Makefile (extra) — `/comandos`
+
+Os atalhos do [`Makefile`](Makefile), em três grupos (rodar o projeto, testes e build, demonstração), com o que cada um roda por baixo, o status esperado nos de demonstração e um botão **Copiar**. O navegador não roda comandos: a tela é uma referência para colar no terminal. A lista fica em [`ts/comandos.ts`](frontend/src/app/ts/comandos.ts) e precisa acompanhar o Makefile.
 ---
 
 ## Estrutura do projeto
@@ -577,7 +589,9 @@ frontend/src/app/
 │   ├── consumo.css              # tela de consumo e seus componentes
 │   ├── chat.css                 # tela de chat
 │   ├── cadastro.css             # Cadastrar programadores
-│   └── logs.css                 # Logs
+│   ├── logs.css                 # Logs
+│   ├── dados.css                # Visão de dados (gráficos)
+│   └── comandos.css             # Comandos Makefile
 └── ts/
     ├── app.ts, app.routes.ts, app.config.ts   # raiz, rotas e configuração
     ├── pagina-consumo.ts        # estado da tela e a consulta (resumo + eventos juntos)
@@ -614,7 +628,8 @@ frontend/src/app/
     ├── pagina-logs.ts                   # logs do chat (extra)
     ├── pagina-tabela.ts, pagina-documentacao.ts   # iframes: DynamoDB e Swagger
     ├── pagina-simular-erros.ts          # dispara os erros de propósito
-    ├── pagina-estudos.ts, estudos/      # material de estudo (temporário)
+    ├── pagina-dados.ts, analise.ts      # Visão de dados: tela e cálculos dos gráficos
+    ├── pagina-comandos.ts, comandos.ts  # Comandos Makefile: tela e lista dos comandos
     └── *.spec.ts                # testes, ao lado do código que testam
 ```
 
@@ -641,6 +656,8 @@ frontend/src/app/
 | **404 tratado como vazio, não como erro** | Para a API, 404 é "developer sem dados". Para quem usa a tela, isso é uma busca sem resultado, não uma falha. |
 | **Tipos com os nomes do JSON do case** | `Summary`, `UsageEvent` e `ToolSummary` usam `total_cost_usd`, `by_tool`… exatamente como a API responde, sem conversão. |
 | **CSS puro com classes nomeadas** | Nomes em português (`.resumo`, `.tabela`, `.estado-erro`) em vez de classes Tailwind espalhadas no HTML. O Tailwind continua para o reset e as cores (`@theme`). |
+| **Uma cor por ferramenta, validada para daltonismo** | As cores antigas (preto, violeta e lilás) não passavam no validador da skill de dataviz: o preto não tem cor, e lilás com violeta se confundem. O trio novo (violeta `#6a4ce2`, laranja `#f47230`, verde-água `#00b894`) passa em todos os pares e vale para o Consumo e para os gráficos. |
+| **Gráficos sem biblioteca** | Barras e colunas em HTML e CSS, com os números calculados em `analise.ts`. Menos dependência para instalar e manter; os cálculos ficam testáveis sem desenhar nada. |
 | **Valores em formato brasileiro** | `US$ 1.234,50`, `60.500 tokens`, `22 de dez. de 2026, 11:05`. |
 | **Chat grava eventos reais, com cada IA ligada a uma ferramenta do case** | Era preciso testar o `POST /events` pela tela. Em vez de criar ferramentas novas na API (o case fixa `devin`, `copilot` e `bedrock`), o chat traduz a IA para uma delas. |
 | **Programadores numa tabela própria, ligada pelo `developer_id`** | O ID do cadastro é o mesmo `developer_id` dos eventos, então não foi preciso mudar os endpoints do case. O CRUD ficou em `/developers`, ao lado de `/developers/{id}/events` e `/summary`. |
@@ -678,15 +695,17 @@ frontend/src/app/
 
 ### Frontend
 
-71 testes unitários, todos passando:
+82 testes unitários, todos passando:
 
 - **`pagina-consumo.spec`:** consulta `dev-123` no mês atual ao abrir; mostra cards, tabela (do maior custo para o menor) e eventos; estado vazio; 404 tratado como vazio; erro 500 com "Tentar novamente"; consulta com o developer e o mês digitados; o select com os programadores do `GET /developers` (e passa para o primeiro se `dev-123` não estiver cadastrado); volta para o campo de texto se a lista não carregar; **Carregar mais** aparece só com `next_token`, junta a próxima página e some na última.
 - **`consumo.service.spec`:** URLs e parâmetros iguais aos do case, 5 eventos por página, `next_token` na URL e `developer_id` escapado.
 - **`formatacao.spec`:** dólar, quantidade (singular e plural), mês por extenso e mês atual.
-- **`app.spec`:** a barra lateral com as 8 telas.
+- **`app.spec`:** a barra lateral com as 9 telas.
 - **`erros/traduzir-erro.spec`:** a mensagem vem do código quando ele existe (e diferencia dois 404), cai no status quando não existe, trata a API fora do ar e status desconhecido, e junta os campos recusados numa frase.
 - **`pagina-simular-erros.spec`:** um cartão por cenário; o evento inválido mostra status, código, mensagem e campos; o repetido manda duas vezes e mostra o 409.
-- **`pagina-estudos.spec`:** lista os temas, toda pergunta de múltipla escolha aponta para uma opção que existe, o placar conta o acerto e a resposta modelo abre.
+- **`analise.spec`:** indicadores, divisão por ferramenta sem somar unidades diferentes, custo por pessoa com o nome do cadastro, gasto por dia com os dias zerados, saúde da API (taxa de sucesso, p95 e erros mais comuns), taxa de resposta por IA e as marcas do eixo.
+- **`pagina-dados.spec`:** junta os eventos de todas as páginas (segue o `next_token`), trata o 404 de quem não tem eventos como vazio, filtra pelo mês, mostra a saúde da API, a dica ao passar o mouse e o estado de erro.
+- **`pagina-comandos.spec`:** mostra os 3 grupos e todos os comandos, e o botão copia o comando e mostra "Copiado" por 2 segundos.
 - **`pagina-documentacao.spec`:** o iframe abre o Swagger do próprio frontend e o link aponta para o `openapi.yaml` da API.
 - **`pagina-tabela.spec`:** o iframe e o link apontam para o dynamodb-admin.
 - **`pagina-chat.spec`:** o select lista os programadores e começa pelo primeiro; sem ninguém cadastrado, não deixa enviar; a resposta vira um `POST /events` no formato do case e um `POST /logs` com o mesmo `event_id`, para o programador escolhido; falha da IA grava só o log, com custo zero; API fora do ar ou log não salvo aparecem na mensagem.
@@ -735,6 +754,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 21. **Requisições da API na aba Logs.** Os erros do seed (3 eventos inválidos e 1 repetido) só apareciam no terminal. Agora a API grava cada requisição respondida na tabela `api_logs`, com o status, o `code` e os campos recusados, e a aba Logs ganhou a visão **Requisições da API** (`GET /request-logs`), com o resumo por status e o filtro "só os erros". Ao subir do zero, ela já mostra os 400 e o 409 do seed.
 22. **Exemplos de uso da API no README.** O case pede exemplos de uso no README, e ele só apontava para a pasta `requisicoes/` e para o Swagger. Entrou a seção com os `curl` de cada endpoint do case e as respostas reais (201, 409, 400 com todos os erros, resumo, paginação com `next_token`, 404).
 23. **Aprendizados e comandos de demonstração.** Entraram no topo do README os textos "Como usei a IA" e "Aprendizados", escritos por mim. O Makefile ganhou os comandos de demonstração (`make demo`, `make evento`, `make evento-invalido`, `make erros`, `make resumo`…), que chamam o novo `scripts/demo.sh`. Também foi corrigida a informação de que o `make` vem com o Git Bash: no Windows, ele precisa ser instalado.
+24. **Visão de dados e Comandos Makefile.** A aba Estudos saiu. Entraram a **Visão de dados**, com indicadores e gráficos de gasto por dia, por ferramenta e por pessoa, a saúde da API e a taxa de resposta do chat, e a **Comandos Makefile**, com os atalhos e um botão de copiar. As cores das ferramentas foram trocadas por um trio validado para daltonismo.
 ---
 
 ## Como usei IA — detalhes

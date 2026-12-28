@@ -1,0 +1,337 @@
+<!--
+  Tela Visão de dados: a saúde dos gastos e da API em gráficos.
+  Lógica: ts/pagina-dados.ts | Cálculos: ts/analise.ts | Estilos: css/dados.css
+  Cada gráfico tem a dica ao passar o mouse (ou ao focar com o Tab) e uma tabela com os mesmos números.
+-->
+<ng-template #dicaTpl let-id>
+  @if (dica(); as d) {
+    @if (d.grafico === id) {
+      <div class="dica" role="tooltip" [style.left.px]="d.x" [style.top.px]="d.y">
+        <p class="dica-titulo">{{ d.titulo }}</p>
+        @for (l of d.linhas; track l.rotulo) {
+          <p class="dica-linha">
+            @if (l.tool) {
+              <span class="amostra" [attr.data-ferramenta]="l.tool"></span>
+            }
+            <span>{{ l.rotulo }}</span>
+            <strong>{{ l.valor }}</strong>
+          </p>
+        }
+      </div>
+    }
+  }
+</ng-template>
+
+<div class="coluna coluna-larga tela">
+  <h1 class="tela-titulo">Visão de dados</h1>
+  <p class="tela-texto">
+    A saúde dos gastos com IA e da API, a partir dos mesmos dados das outras telas: os eventos de cada programador,
+    os logs do chat e as requisições que a API respondeu.
+  </p>
+
+  <div class="filtros">
+    <label class="campo">
+      Período
+      <select class="campo-select" (change)="mes.set($any($event.target).value)" [disabled]="estado() !== 'pronto'">
+        <option value="" [selected]="mes() === ''">Todos os meses</option>
+        @for (m of meses(); track m) {
+          <option [value]="m" [selected]="m === mes()">{{ formatarMes(m) }}</option>
+        }
+      </select>
+    </label>
+    <button type="button" class="botao botao-secundario botao-alto" (click)="carregar()">Atualizar</button>
+  </div>
+
+  @switch (estado()) {
+    @case ('carregando') {
+      <span class="esqueleto esqueleto-tabela" role="status" aria-busy="true">
+        <span class="sr-only">Carregando os dados…</span>
+      </span>
+    }
+
+    @case ('erro') {
+      <div class="estado estado-erro" role="alert">
+        <p class="estado-titulo">Não foi possível carregar os dados</p>
+        <p>{{ mensagemErro() }}</p>
+        <button type="button" class="botao botao-secundario" (click)="carregar()">Tentar novamente</button>
+      </div>
+    }
+
+    @case ('pronto') {
+      <!-- ---------- Indicadores ---------- -->
+      @let k = kpis();
+      <ul class="kpis" aria-label="Indicadores do período">
+        <li class="kpi kpi-destaque">
+          <span class="kpi-rotulo">Custo total</span>
+          <span class="kpi-valor">{{ formatarDolar(k.custoTotal) }}</span>
+        </li>
+        <li class="kpi">
+          <span class="kpi-rotulo">Eventos</span>
+          <span class="kpi-valor">{{ k.totalEventos }}</span>
+        </li>
+        <li class="kpi">
+          <span class="kpi-rotulo">Custo médio por evento</span>
+          <span class="kpi-valor">{{ formatarDolar(k.custoMedio) }}</span>
+        </li>
+        <li class="kpi">
+          <span class="kpi-rotulo">Pessoas com consumo</span>
+          <span class="kpi-valor">{{ k.pessoasComConsumo }}</span>
+        </li>
+      </ul>
+
+      @if (semEventos()) {
+        <div class="estado">
+          <p class="estado-titulo">Nenhum evento de consumo no período</p>
+          <p>Rode o seed (<code>make seed</code>) ou envie prompts no Chat.</p>
+        </div>
+      } @else {
+        <!-- Legenda das ferramentas, uma vez para os gráficos de gasto -->
+        <ul class="legenda" aria-label="Cores das ferramentas">
+          @for (t of ferramentas; track t) {
+            <li><span class="amostra" [attr.data-ferramenta]="t"></span>{{ nomeFerramenta(t) }}</li>
+          }
+        </ul>
+
+        <div class="painel-grid">
+          <!-- ---------- Gasto por dia ---------- -->
+          <section class="painel painel-largo" aria-labelledby="titulo-dias">
+            <h2 class="painel-titulo" id="titulo-dias">Gasto por dia</h2>
+            <p class="painel-texto">Quanto foi gasto em cada dia, separado por ferramenta.</p>
+
+            <div class="grafico grafico-colunas" data-grafico="dias" (mouseleave)="esconder()">
+              <div class="eixo-y" aria-hidden="true">
+                @for (m of marcasDias(); track m) {
+                  <span class="marca-y" [style.bottom]="escala(m, topoDias())">{{ formatarDolar(m) }}</span>
+                }
+              </div>
+              <div class="area-colunas">
+                @for (m of marcasDias(); track m) {
+                  <span class="grade" [style.bottom]="escala(m, topoDias())" aria-hidden="true"></span>
+                }
+                @for (d of dias(); track d.dia) {
+                  <div class="coluna-dia" tabindex="0" [attr.aria-label]="rotuloDia(d.dia) + ': ' + formatarDolar(d.total)"
+                       (mouseenter)="mostrarDia($event, d)" (focus)="mostrarDia($event, d)" (blur)="esconder()">
+                    <span class="pilha" [style.height]="escala(d.total, topoDias())">
+                      @for (t of ferramentas; track t) {
+                        @if (d.porFerramenta[t] > 0) {
+                          <span class="segmento" [attr.data-ferramenta]="t" [style.flex-grow]="d.porFerramenta[t]"></span>
+                        }
+                      }
+                    </span>
+                    @if (diasComRotulo().has(d.dia)) {
+                      <span class="rotulo-x">{{ rotuloDia(d.dia) }}</span>
+                    }
+                  </div>
+                }
+              </div>
+              <ng-container *ngTemplateOutlet="dicaTpl; context: { $implicit: 'dias' }" />
+            </div>
+
+            <details class="ver-tabela">
+              <summary>Ver em tabela</summary>
+              <div class="tabela-rolagem">
+                <table class="tabela">
+                  <thead>
+                    <tr>
+                      <th scope="col">Dia</th>
+                      @for (t of ferramentas; track t) {
+                        <th scope="col" class="num">{{ nomeFerramenta(t) }}</th>
+                      }
+                      <th scope="col" class="num">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (d of dias(); track d.dia) {
+                      @if (d.total > 0) {
+                        <tr>
+                          <td>{{ rotuloDia(d.dia) }}</td>
+                          @for (t of ferramentas; track t) {
+                            <td class="num">{{ formatarDolar(d.porFerramenta[t]) }}</td>
+                          }
+                          <td class="num"><strong>{{ formatarDolar(d.total) }}</strong></td>
+                        </tr>
+                      }
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
+          <!-- ---------- Custo por ferramenta ---------- -->
+          <section class="painel" aria-labelledby="titulo-ferramentas">
+            <h2 class="painel-titulo" id="titulo-ferramentas">Custo por ferramenta</h2>
+            <p class="painel-texto">Parte de cada ferramenta no custo do período.</p>
+
+            <ul class="barras">
+              @for (f of porFerramenta(); track f.tool) {
+                <li class="barra-linha">
+                  <span class="barra-nome">{{ f.nome }}</span>
+                  <span class="barra-trilho">
+                    <span class="barra" [attr.data-ferramenta]="f.tool" [style.width]="escala(f.custo, maiorFerramenta())"></span>
+                  </span>
+                  <span class="barra-valor">{{ formatarDolar(f.custo) }} <span class="sub-inline">· {{ porcentagem(f.parte) }}</span></span>
+                </li>
+              }
+            </ul>
+
+            <details class="ver-tabela">
+              <summary>Ver em tabela</summary>
+              <div class="tabela-rolagem">
+                <table class="tabela">
+                  <thead>
+                    <tr>
+                      <th scope="col">Ferramenta</th>
+                      <th scope="col" class="num">Eventos</th>
+                      <th scope="col" class="num">Quantidade</th>
+                      <th scope="col" class="num">Custo</th>
+                      <th scope="col" class="num">Custo médio</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (f of porFerramenta(); track f.tool) {
+                      <tr>
+                        <td>{{ f.nome }}</td>
+                        <td class="num">{{ f.eventos }}</td>
+                        <td class="num">{{ quantidade(f.tool, f.quantidade) }}</td>
+                        <td class="num">{{ formatarDolar(f.custo) }}</td>
+                        <td class="num">{{ f.quantidade ? custoPorUnidade(f.tool, f.custoPorUnidade) : '—' }}</td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+
+          <!-- ---------- Custo por pessoa ---------- -->
+          <section class="painel" aria-labelledby="titulo-pessoas">
+            <h2 class="painel-titulo" id="titulo-pessoas">Custo por pessoa</h2>
+            <p class="painel-texto">Quem mais gastou no período, com a divisão por ferramenta.</p>
+
+            <ul class="barras grafico" data-grafico="pessoas" (mouseleave)="esconder()">
+              @for (p of pessoas(); track p.developerId) {
+                <li class="barra-linha">
+                  <span class="barra-nome">{{ p.nome }}</span>
+                  <span class="barra-trilho">
+                    <span class="barra barra-pilha" [style.width]="escala(p.total, maiorPessoa())" tabindex="0"
+                          [attr.aria-label]="p.nome + ': ' + formatarDolar(p.total)"
+                          (mouseenter)="mostrarPessoa($event, p.nome, p.porFerramenta, p.total)"
+                          (focus)="mostrarPessoa($event, p.nome, p.porFerramenta, p.total)" (blur)="esconder()">
+                      @for (t of ferramentas; track t) {
+                        @if (p.porFerramenta[t] > 0) {
+                          <span class="segmento" [attr.data-ferramenta]="t" [style.flex-grow]="p.porFerramenta[t]"></span>
+                        }
+                      }
+                    </span>
+                  </span>
+                  <span class="barra-valor">{{ formatarDolar(p.total) }}</span>
+                </li>
+              }
+              <ng-container *ngTemplateOutlet="dicaTpl; context: { $implicit: 'pessoas' }" />
+            </ul>
+
+            <details class="ver-tabela">
+              <summary>Ver em tabela</summary>
+              <div class="tabela-rolagem">
+                <table class="tabela">
+                  <thead>
+                    <tr>
+                      <th scope="col">Pessoa</th>
+                      @for (t of ferramentas; track t) {
+                        <th scope="col" class="num">{{ nomeFerramenta(t) }}</th>
+                      }
+                      <th scope="col" class="num">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    @for (p of pessoas(); track p.developerId) {
+                      <tr>
+                        <td>{{ p.nome }}</td>
+                        @for (t of ferramentas; track t) {
+                          <td class="num">{{ formatarDolar(p.porFerramenta[t]) }}</td>
+                        }
+                        <td class="num"><strong>{{ formatarDolar(p.total) }}</strong></td>
+                      </tr>
+                    }
+                  </tbody>
+                </table>
+              </div>
+            </details>
+          </section>
+        </div>
+      }
+
+      <div class="painel-grid">
+        <!-- ---------- Saúde da API ---------- -->
+        @let s = saude();
+        <section class="painel" aria-labelledby="titulo-saude">
+          <h2 class="painel-titulo" id="titulo-saude">Saúde da API</h2>
+          <p class="painel-texto">As últimas {{ s.total }} requisições respondidas (aba Logs → Requisições da API). Não depende do período.</p>
+
+          @if (s.total === 0) {
+            <p class="painel-vazio">Nenhuma requisição registrada ainda.</p>
+          } @else {
+            <ul class="kpis kpis-pequenos">
+              <li class="kpi">
+                <span class="kpi-rotulo">Taxa de sucesso</span>
+                <span class="kpi-valor">{{ porcentagem(s.taxaSucesso) }}</span>
+              </li>
+              <li class="kpi">
+                <span class="kpi-rotulo">Tempo médio</span>
+                <span class="kpi-valor">{{ s.duracaoMedia }} ms</span>
+              </li>
+              <li class="kpi">
+                <span class="kpi-rotulo">95% em até</span>
+                <span class="kpi-valor">{{ s.duracaoP95 }} ms</span>
+              </li>
+            </ul>
+
+            <div class="status-barra" role="img"
+                 [attr.aria-label]="s.sucesso + ' com sucesso, ' + s.errosCliente + ' erros do cliente, ' + s.errosServidor + ' erros do servidor'">
+              @if (s.sucesso) { <span class="status-seg status-ok" [style.flex-grow]="s.sucesso"></span> }
+              @if (s.errosCliente) { <span class="status-seg status-aviso" [style.flex-grow]="s.errosCliente"></span> }
+              @if (s.errosServidor) { <span class="status-seg status-critico" [style.flex-grow]="s.errosServidor"></span> }
+            </div>
+            <ul class="status-legenda">
+              <li><span class="status-icone status-ok" aria-hidden="true">✓</span> 2xx sucesso: <strong>{{ s.sucesso }}</strong></li>
+              <li><span class="status-icone status-aviso" aria-hidden="true">!</span> 4xx erro do cliente: <strong>{{ s.errosCliente }}</strong></li>
+              <li><span class="status-icone status-critico" aria-hidden="true">×</span> 5xx erro do servidor: <strong>{{ s.errosServidor }}</strong></li>
+            </ul>
+
+            @if (s.codigos.length) {
+              <h3 class="painel-subtitulo">Erros mais comuns</h3>
+              <ul class="codigos">
+                @for (c of s.codigos; track c.codigo) {
+                  <li><code>{{ c.codigo }}</code> <span class="sub-inline">({{ c.status }})</span> <strong>× {{ c.total }}</strong></li>
+                }
+              </ul>
+            }
+          }
+        </section>
+
+        <!-- ---------- Chat: taxa de resposta por IA ---------- -->
+        <section class="painel" aria-labelledby="titulo-ias">
+          <h2 class="painel-titulo" id="titulo-ias">Taxa de resposta por IA</h2>
+          <p class="painel-texto">No chat simulado: quantas mensagens cada IA respondeu. Não depende do período.</p>
+
+          @if (ias().length === 0) {
+            <p class="painel-vazio">Nenhuma mensagem no chat ainda.</p>
+          } @else {
+            <ul class="barras">
+              @for (i of ias(); track i.ia) {
+                <li class="barra-linha">
+                  <span class="barra-nome">{{ i.ia }}</span>
+                  <span class="barra-trilho">
+                    <span class="barra barra-unica" [style.width]="escala(i.taxa, 1)"></span>
+                  </span>
+                  <span class="barra-valor">{{ porcentagem(i.taxa) }} <span class="sub-inline">· {{ i.respondidas }} de {{ i.enviadas }}</span></span>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </div>
+    }
+  }
+</div>

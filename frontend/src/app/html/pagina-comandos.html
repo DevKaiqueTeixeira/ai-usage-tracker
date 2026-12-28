@@ -1,0 +1,45 @@
+<!--
+  Tela Comandos Makefile: os atalhos do Makefile, separados em grupos, com botão de copiar.
+  Lógica: ts/pagina-comandos.ts | Dados: ts/comandos.ts | Estilos: css/comandos.css
+-->
+<div class="coluna coluna-larga tela">
+  <h1 class="tela-titulo">Comandos Makefile</h1>
+  <p class="tela-texto">
+    Atalhos do <code>Makefile</code> da raiz do projeto. Rode de dentro da pasta <code>CaseTi</code>, no Git Bash.
+    O navegador não roda comandos: copie e cole no terminal.
+  </p>
+
+  <div class="comandos-aviso">
+    <p>
+      <strong>Sem o make instalado?</strong> No Windows ele não vem junto. Instale com
+      <code>winget install ezwinports.make</code> e abra um terminal novo, ou cole direto o que aparece em
+      “Por baixo”, que é o mesmo comando.
+    </p>
+  </div>
+
+  @for (grupo of grupos; track grupo.titulo) {
+    <section class="comandos-grupo" [attr.aria-label]="grupo.titulo">
+      <h2 class="comandos-titulo">{{ grupo.titulo }}</h2>
+      <p class="tela-texto">{{ grupo.texto }}</p>
+
+      <ul class="comandos-lista">
+        @for (c of grupo.comandos; track c.comando) {
+          <li class="comando">
+            <div class="comando-topo">
+              <code class="comando-nome">{{ c.comando }}</code>
+              @if (c.esperado) {
+                <span class="comando-esperado">espera {{ c.esperado }}</span>
+              }
+              <button type="button" class="botao botao-secundario comando-copiar" (click)="copiar(c.comando)"
+                      [attr.aria-label]="'Copiar ' + c.comando">
+                {{ copiado() === c.comando ? 'Copiado' : 'Copiar' }}
+              </button>
+            </div>
+            <p class="comando-descricao">{{ c.descricao }}</p>
+            <p class="comando-baixo">Por baixo: <code>{{ c.porBaixo }}</code></p>
+          </li>
+        }
+      </ul>
+    </section>
+  }
+</div>
