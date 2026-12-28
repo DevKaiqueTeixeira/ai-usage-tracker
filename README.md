@@ -4,6 +4,14 @@
 
 Case técnico para a vaga de Engenharia JR (Squad AI Coding Tools). O sistema registra eventos de consumo de ferramentas de IA (Devin, Copilot, Bedrock) e mostra quanto cada pessoa desenvolvedora está gastando.
 
+## Como usei a IA
+
+Eu usei a IA neste case mais como uma ferramenta para escrever código baseado em uma arquitetura que eu já conhecia e usava na faculdade e no meu trabalho antigo como dev júnior, em uma empresa do Ceará. Lá a gente separava services, endpoints, front-end, types e as ações em TS, então fui orientando a IA e corrigindo para seguir o mesmo padrão que eu conheço — não que ele seja o melhor.
+
+Para o backend, eu estudava bastante arquitetura hexagonal e SOLID em Java. Como nunca tive projetos em Go, resolvi projetar como se fosse Java, separando todas as funcionalidades: a controller recebendo a requisição da API, o DTO verificando os valores, os services aplicando as regras de negócio, o DAO registrando no banco etc. Basicamente foi assim: aplicando aos poucos o que eu já tinha de conhecimento, e usando o que o case pede para melhorar o meu código.
+
+O registro detalhado de cada etapa está em [Como usei IA — detalhes](#como-usei-ia--detalhes) e no [Histórico do processo](#histórico-do-processo).
+
 São três partes (mais duas ferramentas de apoio), que sobem juntas com `docker compose up`:
 
 | Parte | Tecnologia | Endereço |
@@ -697,7 +705,7 @@ O [`.github/workflows/ci.yml`](.github/workflows/ci.yml) roda a cada push e pull
 22. **Exemplos de uso da API no README.** O case pede exemplos de uso no README, e ele só apontava para a pasta `requisicoes/` e para o Swagger. Entrou a seção com os `curl` de cada endpoint do case e as respostas reais (201, 409, 400 com todos os erros, resumo, paginação com `next_token`, 404).
 ---
 
-## Como usei IA
+## Como usei IA — detalhes
 
 Este projeto foi desenvolvido com o **Claude Code** (modelo Claude Opus 5.5), conversando em português dentro do app desktop.
 
